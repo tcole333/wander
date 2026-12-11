@@ -9,7 +9,7 @@
    from here: its ruler rises during the dive, and its card and Meanwhile come in at the landing. */
 
 .lobby-column,
-.lobby-credits {
+.lobby-links {
   opacity: 0;
   visibility: hidden;
   transition:
@@ -19,7 +19,7 @@
 }
 
 .lobby.is-shown .lobby-column,
-.lobby.is-shown .lobby-credits {
+.lobby.is-shown .lobby-links {
   opacity: 1;
   visibility: visible;
   transition:
@@ -83,7 +83,7 @@
 /* Chosen: the plaques slide away to the left, as if drawn back into the wall, and the Credits
    link lifts away where it stands, clear of the globe. */
 .lobby.is-leaving .lobby-column,
-.lobby.is-leaving .lobby-credits {
+.lobby.is-leaving .lobby-links {
   opacity: 0;
   visibility: hidden;
   translate: -64px 0;
@@ -93,7 +93,7 @@
     visibility 0s 0.55s;
 }
 
-.lobby.is-leaving .lobby-credits {
+.lobby.is-leaving .lobby-links {
   translate: 0 -6px;
 }
 
@@ -406,8 +406,11 @@
   }
 }
 
-.lobby-credits {
+.lobby-links {
   --delay: 0.3s;
+
+  display: flex;
+  gap: 1.5rem;
 
   position: absolute;
   top: 34px;
@@ -421,7 +424,12 @@
   text-shadow: 0.5px 1px 0 rgb(0 0 0 / 0.85);
 }
 
-.lobby-credits:hover {
+.lobby-links a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.lobby-links a:hover {
   color: var(--brass-hi);
 }
 

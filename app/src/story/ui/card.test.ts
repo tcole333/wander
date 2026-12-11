@@ -41,6 +41,16 @@ function card(reachChanged?: () => void) {
 }
 
 describe('the card', () => {
+  it('links to the current beat in the illustrated article as the walk moves', () => {
+    const { beatCard, element } = card();
+    for (const i of [0, 2, 1]) {
+      beatCard.update(onBeat(i));
+      expect(byClass(element, 'wu-article-link').href).toBe(
+        `/stories/tambora/#${story.beats[i]!.id}`,
+      );
+    }
+  });
+
   it('reaches to its right edge where it stands open', () => {
     expect(card().beatCard.reach()).toBe(480);
   });

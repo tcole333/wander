@@ -497,6 +497,7 @@ button.wu-mark:not(:disabled) {
   align-items: baseline;
 }
 
+.wu-article-link,
 .wu-card-credits {
   font: 400 10px/1 var(--display);
   letter-spacing: 0.26em;
@@ -507,6 +508,11 @@ button.wu-mark:not(:disabled) {
   text-shadow: var(--engraved);
 }
 
+.wu-article-link {
+  margin-right: 12px;
+}
+
+.wu-article-link:hover,
 .wu-card-credits:hover {
   color: var(--garnet);
 }
