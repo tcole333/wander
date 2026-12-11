@@ -41,6 +41,7 @@ def test_the_registry_pins_each_source_and_its_files():
             "ModE-readme.txt",
         ],
         "cliopatria": ["cliopatria.geojson.zip"],
+        "gmba-major-ranges": ["world-major-ranges-v1.json"],
         "reba-historical-urban-population": [
             "chandlerV2.csv",
             "modelskiAncientV2.csv",
@@ -75,7 +76,10 @@ def test_every_pin_is_a_full_sha256_under_its_source_folder():
     for source_id, source in load_sources().items():
         for pinned in source.pinned():
             assert HEX64.fullmatch(pinned.sha256)
-            assert pinned.path.startswith(f"sources/{source_id}/")
+            if source_id == "gmba-major-ranges":
+                assert pinned.path == "legacy-derived/world-major-ranges-v1.json"
+            else:
+                assert pinned.path.startswith(f"sources/{source_id}/")
             assert pinned.bytes > 0
 
 

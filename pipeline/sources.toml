@@ -7,6 +7,20 @@
 # This holds the surface core's inputs (issue #3), ModE-RA for the modera stage and Cliopatria for
 # the borders stage; each later issue pins the inputs its stages read. The open-world plan's sources
 # are pinned ahead of the stages that read them.
+[gmba-major-ranges]
+name = "42 major mountain ranges selected from GMBA Mountain Inventory v2.0"
+version = "world-major-ranges-v1; GMBA v2.0 Standard 300, NOAA ETOPO 2022"
+license = "CC-BY-4.0"
+license_url = "https://creativecommons.org/licenses/by/4.0/"
+attribution = "GMBA Mountain Inventory v2.0, Global Mountain Biodiversity Assessment and EarthEnv, DOI 10.48601/earthenv-t9k2-1407. Selected footprints and relief-derived spines adapted using NOAA ETOPO 2022."
+landing_page = "https://doi.org/10.48601/earthenv-t9k2-1407"
+retrieved = "2026-07-17"
+
+[[gmba-major-ranges.files]]
+path = "legacy-derived/world-major-ranges-v1.json"
+bytes = 2123592
+sha256 = "38df6e10119daeb60e1fe10fb8aabeb74b942f3c66f76c991d486347f88f3cea"
+
 
 [gebco-2026]
 name = "GEBCO_2026 Grid, 15 arc-second global land and sea-floor elevation (ice surface), NetCDF"

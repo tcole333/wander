@@ -1,0 +1,38 @@
+[
+  {
+    "source": "hyde-3-2",
+    "file": "sources/hyde-3-2/HYDE3_2_1-baseline.zip",
+    "sha256": "5a847086cb199c75b739a7b099a8c48840e52fe5a4937882bd8fb26f86288714",
+    "license": "CC-BY-3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "attribution": "Klein Goldewijk, Beusen, Doelman and Stehfest (2017), Anthropogenic land use estimates for the Holocene \u2013 HYDE 3.2, Earth System Science Data 9:927-953, DOI 10.5194/essd-9-927-2017; data DOI 10.17026/DANS-25G-GEZ3.",
+    "landing_page": "https://doi.org/10.17026/DANS-25G-GEZ3"
+  },
+  {
+    "source": "reba-historical-urban-population",
+    "file": "sources/reba-historical-urban-population/chandlerV2.csv",
+    "sha256": "5b8df64e46988b216988eef18b46ebc2cba57ecc1adc8a5c2e1e6d5b78068031",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Reba, Reitsma and Seto (2016), Spatializing 6,000 years of global urbanization from 3700 BC to AD 2000, Scientific Data 3:160034, DOI 10.1038/sdata.2016.34; data DOIs 10.6084/m9.figshare.2059494, 10.6084/m9.figshare.2059497 and 10.6084/m9.figshare.2059500; from Chandler (1987) and Modelski (2003).",
+    "landing_page": "https://doi.org/10.1038/sdata.2016.34"
+  },
+  {
+    "source": "reba-historical-urban-population",
+    "file": "sources/reba-historical-urban-population/modelskiAncientV2.csv",
+    "sha256": "71beafaacbdeb8d8fc156951521e9a14e20d6704b0d77be5528511c52fad3e1d",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Reba, Reitsma and Seto (2016), Spatializing 6,000 years of global urbanization from 3700 BC to AD 2000, Scientific Data 3:160034, DOI 10.1038/sdata.2016.34; data DOIs 10.6084/m9.figshare.2059494, 10.6084/m9.figshare.2059497 and 10.6084/m9.figshare.2059500; from Chandler (1987) and Modelski (2003).",
+    "landing_page": "https://doi.org/10.1038/sdata.2016.34"
+  },
+  {
+    "source": "reba-historical-urban-population",
+    "file": "sources/reba-historical-urban-population/modelskiModernV2.csv",
+    "sha256": "927ee6a9122be6aded1a2f71ff5bb6f36312aae6a778574af47f4e8c65265726",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Reba, Reitsma and Seto (2016), Spatializing 6,000 years of global urbanization from 3700 BC to AD 2000, Scientific Data 3:160034, DOI 10.1038/sdata.2016.34; data DOIs 10.6084/m9.figshare.2059494, 10.6084/m9.figshare.2059497 and 10.6084/m9.figshare.2059500; from Chandler (1987) and Modelski (2003).",
+    "landing_page": "https://doi.org/10.1038/sdata.2016.34"
+  }
+]

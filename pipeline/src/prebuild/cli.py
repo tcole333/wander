@@ -19,7 +19,9 @@ from prebuild import (
     modera,
     names,
     openings,
+    settlement,
     surface,
+    thematic,
     wikidata,
 )
 from prebuild.expect import clear_stamp, write_expectations
@@ -39,6 +41,9 @@ STAGES: dict[str, Runner] = {
     "surface": surface.run,
     "borders": borders.run,
     "names": names.run,
+    "thematic": thematic.run,
+    "minerals": thematic.minerals,
+    "settlement": settlement.run,
     "events": events.run,
     "openings": openings.run,
     "event-files": event_files.run,
