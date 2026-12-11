@@ -6,15 +6,25 @@
   box-sizing: border-box;
 }
 html {
-  background: #15100d;
+  background: #15100d radial-gradient(ellipse at top, #483422, #15100d 75%);
   color: var(--ink);
 }
 body {
   margin: 0;
   padding: 0 clamp(0.8rem, 4vw, 2rem) 4rem;
-  background: var(--grain), radial-gradient(ellipse at top, #483422, #15100d 75%);
   font: 400 1.16rem/1.58 var(--reading);
   min-height: 100vh;
+}
+/* The room's grain, faint over the ground and behind the sheet, as on the credits page. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--grain);
+  mix-blend-mode: screen;
+  opacity: 0.05;
+  pointer-events: none;
 }
 body > nav,
 main {
@@ -113,6 +123,7 @@ li + li {
     box-shadow: none;
     padding: 0;
   }
+  body::before,
   body > nav,
   .contents,
   footer {
