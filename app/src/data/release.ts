@@ -122,12 +122,26 @@ export type FxRelease = Record<
   }
 >;
 
+export type ThematicName = 'ecoregions' | 'petroleum' | 'mountains';
+export type ThematicRelease = Partial<Record<ThematicName, { ver: string; maxLevel: number }>>;
+
+export interface SettlementRelease {
+  /** Astronomical HYDE observation years, and the field for each year in the same order. */
+  years: number[];
+  keys: string[];
+  /** City locations and their dated population observations. */
+  cities: string;
+}
+
 /** The part of release.json built so far: every stage adds its section. */
 export interface Release {
   id: string;
   built: string;
   dataHost: string;
   surface: SurfaceRelease;
+  thematic?: ThematicRelease;
+  minerals?: string;
+  settlement?: SettlementRelease;
   /** Present once the build has run the modera stage. */
   modera?: ModeraRelease;
   /** Present once the build has baked the border steps (not the region profile). */

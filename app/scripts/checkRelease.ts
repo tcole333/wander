@@ -105,10 +105,29 @@ export function releaseKeys(release: Release): { copy: string; data: string[] } 
   const names =
     release.names && release.borderSteps ? namesKeys(release.names, release.borderSteps) : [];
   const events = release.events ? [release.events.overview] : [];
+  const geography = Object.entries(release.thematic ?? {}).flatMap(([name, layer]) =>
+    ['index.bin', 'meta.json'].map((file) => `ov/${name}/${layer.ver}/${file}`),
+  );
+  if (release.minerals) geography.push(release.minerals);
+  if (release.settlement) {
+    const { years, keys, cities } = release.settlement;
+    const index = years.findLastIndex((year) => year <= 1847);
+    geography.push(cities);
+    if (keys[index]) geography.push(keys[index]);
+  }
   const images = firstStoryImages();
   return {
     copy: `rel/${release.id}.json`,
-    data: [bounds, ...roots, ...climate, ...steps, ...names, ...events, ...new Set(images)],
+    data: [
+      bounds,
+      ...roots,
+      ...climate,
+      ...steps,
+      ...names,
+      ...geography,
+      ...events,
+      ...new Set(images),
+    ],
   };
 }
 

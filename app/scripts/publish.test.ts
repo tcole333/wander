@@ -1,12 +1,14 @@
 // publish-data's decisions (streaming.md 4.3): the keys a release names in an output root, and
 // which of them an upload sends given R2's listing. Nothing here reaches the network.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { FxRelease, Release } from '../src/data/release';
 import { plan, refuseOwedBorders, releaseSections } from './publish';
 import type { R2Bucket } from './r2';
+import { localRelease, REPO_ROOT } from './release';
+import { releaseKeys } from './checkRelease';
 
 // Bits 0-6: the six L0 nodes and L1 node 6 (face 0, x 0, y 0).
 const SEVEN = 'fwAAAA==';
@@ -91,6 +93,32 @@ function holding(held: Record<string, number>): Pick<R2Bucket, 'list'> {
 }
 
 describe('releaseSections', () => {
+  test('a fixture release names each geographic object once, including only the WOT files in its indices', () => {
+    const out = join(REPO_ROOT, 'build/fixture');
+    const released = localRelease(
+      join(REPO_ROOT, 'build/stages/fixture'),
+      'https://fixture.example',
+    );
+    // Fixture media are supplied by the browser harness.
+    const sections = releaseSections({ ...released, media: { images: [] } }, out);
+    const objects = sections.flatMap((s) => s.objects.map((o) => o.key));
+    const probes = releaseKeys(released).data;
+    for (const [name, layer] of Object.entries(released.thematic!)) {
+      const prefix = 'ov/' + name + '/' + layer.ver + '/';
+      const files = readdirSync(join(out, prefix), { recursive: true, encoding: 'utf8' })
+        .filter((file) => /\.(bin|json|wot)$/.test(file))
+        .map((file) => prefix + file)
+        .sort();
+      expect(objects.filter((key) => key.startsWith(prefix)).sort()).toEqual(files);
+      expect(probes).toContain(prefix + 'index.bin');
+    }
+    const fields = released.settlement!;
+    expect(objects.filter((k) => k.startsWith('fd/settlement/')).sort()).toEqual(
+      [...fields.keys, fields.cities].sort(),
+    );
+    expect(objects).toContain(released.minerals);
+    expect(probes).toContain(fields.keys[fields.years.indexOf(1840)]);
+  });
   test('names the event files once and verifies their sizes without publishing the source TSV', () => {
     const events = {
       ver: 'eeee1111',
