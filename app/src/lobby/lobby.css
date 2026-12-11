@@ -410,7 +410,10 @@
   --delay: 0.3s;
 
   display: flex;
-  gap: 1.5rem;
+  /* The sound knob stands between the two links: in the lobby it sits 39px left of Credits
+     (walkUi.css), so the gap is the knob and that room on each side of it, less the tracking
+     after the reading link's last letter. */
+  gap: calc(34px + 2 * 39px - 0.3em);
 
   position: absolute;
   top: 34px;
