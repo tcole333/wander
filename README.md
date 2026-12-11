@@ -4,14 +4,38 @@ Explore history on a 3D globe built like a brass museum orrery. Follow guided st
 eruptions, voyages, plagues, and booms; scrub through time and zoom from the whole world down to a
 single island.
 
-Coming to [wander.traviscole.xyz](https://wander.traviscole.xyz).
+[Visit the globe](https://wander.traviscole.xyz).
 
 ![The target look](docs/reference/spike-region.jpg)
 
 ## Status
 
-Milestone 1 (the Tambora slice) is under way. See [the product requirements](docs/PRD.md) and
-[the asset streaming design](docs/design/streaming.md).
+The globe has two guided walks, **Tambora** and **Magellan–Elcano**, and an **All of History**
+plaque for free exploration. The time ruler drives event marks, historical borders and state
+names. In this build, each walk also has an illustrated article at `/stories/`. The articles
+use the same dates, prose, images and citations as the globe and work without JavaScript or WebGL.
+
+To try it locally with Node 22.18 or later, run `npm ci` and `npm run dev` in `app/`. Open the
+address Vite prints. The globe and historical illustrations use the published data. To read the
+text on its own, open `/stories/tambora/` or `/stories/magellan/` on that server.
+
+### The path to five walks
+
+1. **Prepare for the third walk.** [Issue #117](https://github.com/tcole333/wander/issues/117)
+   tracks loading only the selected story. An old tab must still be able to open its story after
+   a deploy. The streaming design already identifies immutable story JSON on the data host as the
+   way to grow beyond the entry bundle.
+2. **Use the Century of Oil as the next playable story.** Its
+   [existing outline](https://github.com/tcole333/wander/issues/77) is ready for an editorial
+   walk-through. Its production layer depends on dated oil data and the owner's choice of source for
+   the years before 1932. The [settlement layer](https://github.com/tcole333/wander/issues/76)
+   is the next planned addition to Explore.
+3. **Finish the Black Death and California Gold Rush walks.** They exercise different parts of the
+   engine, including a spreading area, migration routes and mineral deposits. Each needs sourced
+   beats, licensed illustrations and a separate fact-check.
+4. **Check the launch bar.** Reduced motion, shareable globe views, automatic quality tiers and
+   [the pre-launch measurements](https://github.com/tcole333/wander/issues/55) remain. The
+   [product requirements](docs/PRD.md) define the browser, hardware and frame-time targets.
 
 ## Raw data and the real bake
 

@@ -1307,8 +1307,11 @@ u8 data[frames][96][192]    native grid (3.0): row 0 = 88.57°N (Gaussian latitu
 
 The border step is not in the beat: the runtime finds it from the date (`stepAt`, 3.3), and the
 story's core takes the steps its border beats draw from the borders record. Events are named by qid
-only. The story index (titles, plaque text, beat 1's date, camera and layers) and the article
-pages are built from the same JSON.
+only. The planned story index carries titles, plaque text and beat 1's date, camera and layers. Today
+the lobby and the illustrated articles share the catalog order. Vite builds `/stories/` and
+`/stories/<id>/` from the walk's story parser and lock join. Each beat's id is a fragment in the
+static HTML. The baked images use the bundled release's data host. Reading a page needs neither
+JavaScript nor a WebGL context.
 
 ### 3.8 `app/src/generated/release.json` (committed and bundled; copy at `rel/<id>.json`)
 
@@ -2229,9 +2232,9 @@ only a failed start or a worker error ends the worker.
   a log line, failed audio leaves silence, and a label whose troika sync has not resolved within
   `labelSyncTimeout` is logged and skipped.
 - **Unusable renderer:** no WebGL2, or `failIfMajorPerformanceCaveat` failing, sends the visitor to the
-  article pages. `?gl=software` overrides this for CI. Milestone 1 has no article pages: a browser
-  that gives no WebGL 2 context, or a shader that does not link, gets the story's card in the room
-  (owner decision 21).
+  article pages. A missing WebGL 2 context or a shader link failure opens the illustrated story
+  index, or the chosen story if there is one. The major-performance-caveat check and its
+  `?gl=software` override remain part of the quality-tier work.
 - **Context loss:** call `preventDefault`, then show the instrument backdrop with the story text still
   readable. On `webglcontextrestored`, re-run the boot GPU init (pools, programs, roots and the current
   view) from the byte cache, which keeps audio, story, camera, time and layers. With no restore within
