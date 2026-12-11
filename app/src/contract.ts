@@ -22,7 +22,8 @@ import type { StateNameLayer } from './look/stateNames';
 import type { GlyphSet } from './marks/glyphs';
 import type { MarkLayer } from './marks/marks';
 import type { MemoryAccount } from './perf/memory';
-import type { Vec3 } from './surface/cube';
+import type { Tile, Vec3 } from './surface/cube';
+import type { ThematicUniforms, SettlementUniforms } from './ground/material';
 
 export type Params = Record<string, number | boolean | string>;
 
@@ -48,6 +49,8 @@ export interface SurfaceStreamer {
   /** The layer it streams: availability and each node's bounds, which the camera's clearance reads. */
   layer: SurfaceLayer;
   pools: SurfacePools;
+  /** Stable until the view's visible surface nodes change. */
+  drawnTiles?(): readonly Tile[];
   /**
    * The shared tile grid (position = (k, l, role), normal) with the instanced uvec4 attributes
    * `wanderNode` and `wanderPrev`; `instanceCount` is the drawn set's size after each update.
@@ -120,7 +123,13 @@ export type CreateSurfaceLook = (
    * `names`: where the release names the state names too, the characters each face letters, whose
    * glyphs the look makes; with the border steps alone the look draws no state names.
    */
-  options?: { marks?: GlyphSet; borderSteps?: Tier; names?: NameGlyphSet },
+  options?: {
+    marks?: GlyphSet;
+    borderSteps?: Tier;
+    names?: NameGlyphSet;
+    thematic?: ThematicUniforms;
+    settlement?: SettlementUniforms;
+  },
 ) => SurfaceLook;
 
 /** The dark museum room, its lamps, the instrument and the post chain, ported from the spike. */

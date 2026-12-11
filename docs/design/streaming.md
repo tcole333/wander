@@ -371,7 +371,9 @@ four 132×132 planes (2-texel border of real neighbor data), each (v − pred) m
   ```
   'WOI1' u8 version | u8 maxLevel | u16 pad | u16 entry[2(4^(maxLevel+1) − 1)]
   ```
-- **`meta.json`:** `id → {name, attrs, color, labelPoint}`, the source and the license.
+- **`meta.json`** holds the source, license and `features` array. Feature 1 is its first
+  entry. Each entry carries a name and a longitude/latitude anchor in `at`. Ecoregions also
+  carry the source's biome number and name.
 - **GPU:** a 132² RGBA8 array plus a 66² mip. Ids are read with `texelFetch`; distance is read with
   filtered `texture()`. The mountain hatch is procedural from the fill id, and its outline comes from
   `dist`.
@@ -381,6 +383,36 @@ four 132×132 planes (2-texel border of real neighbor data), each (v − pred) m
   constant id.
 - **Tint:** fills stop one texel short of a boundary, so the id stair-steps sit under an untinted
   margin. Along coasts, fills are clipped by the surface's shore channel.
+
+The current global bake has 847 RESOLVE ecoregions, 937 USGS assessment provinces and 42 named
+GMBA ranges. Their indices, metadata and tiles total 33.3 MB on disk before filesystem overhead.
+The three layers share a 21.3 MiB GPU pool. The indirection table at L5 takes 72 KiB. A constant
+ecoregion stores its id in the low ten bits of G and its biome in the high six. Tiles supply the
+same biome code from their feature id on decode. The separate USGS catalogue contains 2,121
+known mineral sites. The assessment boundaries and mineral locations describe modern inventories.
+
+#### Dated land use and cities
+
+In `pipeline/`, `uv run prebuild thematic minerals settlement` builds both foundations from the
+pinned sources. The settlement stage aggregates HYDE 3.2.1's baseline to a one-degree grid. Each
+of the 75 observation years has one gzip file under `fd/settlement/<sha16>.bin`. Its ten-byte
+little-endian header holds the magic `WSL1`, an i16 astronomical year, and a u16 width and
+height. The 360 × 180 RGBA8 texels follow, north first from 180°W. Red and green hold total and
+urban people per square kilometre, scaled by `log1p(density) / log1p(10000)`. Blue and alpha
+hold the square root of the cropland and grazing fractions. Code 0 means missing, 1 means an
+estimated zero, and 2–255 represent positive estimates. One active GPU field costs 253 KiB.
+
+Explore and both walks read the last observation at or before their clock, within HYDE's span.
+The Layers panel gives its source year. Scrubbing clears the former field while the new year loads.
+The city catalogue in `fd/settlement/<sha16>.json` holds a name, location and dated population
+samples per site. A seal quotes its source year. Between observations at most a century apart,
+it quotes the earlier count. The separate 1847–48 account names the valley of Cullumah on the
+American River. Credits gives the source for each kind of evidence.
+
+The fixture's California land-use fields cover 1500, 1840, 1850 and 1900. To render the world
+view, the Sacramento Valley before the gold discovery and the valley in 1900, run
+`WANDER_GROUND_RENDERS=1 npm run e2e:gpu -- e2e/ground.spec.ts --workers=1` from `app/`
+after `npm run fixture`. The test attaches all three views and checks the clock in both walks.
 
 ### 3.3 Border steps `fd/borders/s/<sha16>.bin` and previews `fd/borders/p/<sha16>.bin`
 
@@ -1320,6 +1352,8 @@ pages are built from the same JSON.
   "surface": {"ver", "maxLevel":7, "qLand":[…per level], "c200":[…], "avail":"<base64, 1 bit per node>",
               "bounds":"surf/<ver8>/bounds.bin"},
   "thematic": {"ecoregions":{"ver","maxLevel":5}, "petroleum":{…}, "mountains":{…}},
+  "settlement": {"years":[…75, astronomical], "keys":["fd/settlement/<sha16>.bin", …],
+                 "cities":"fd/settlement/<sha16>.json"},
   "borderSteps": {"ver", "size":1024, "apron":4, "years":[…523, astronomical],
                   "keys":["fd/borders/s/<sha16>.bin", …], "bytes":[…],
                   "previews":{"per":16, "keys":["fd/borders/p/<sha16>.bin", …], "bytes":[…]},
@@ -2202,7 +2236,9 @@ only a failed start or a worker error ends the worker.
   four route textures, the environment, three's DFG table and the lamp's shadow. Where Explore
   stands its marks read their table, and the routes' cells head their index table rather than take
   a texture of their own, so the program still reads 12 (`e2e/marks.spec.ts` holds them). Adding
-  one needs a check against those counts.
+  one needs a check against those counts. The named physical overlays share two more samplers
+  for their pool and indirection table. The dated land-use field adds one. Together with the state
+  names these take the combined program to the WebGL 2 minimum of 16 fragment samplers.
 - **Marks:** Explore's marks are part of the surface program (section 2, Event marks), so they add
   no program to compile, and read the height pool the look already samples for each seal's
   anchor; `lookMarksOn` false skips them, and where the release names no event index (and the
@@ -2304,7 +2340,8 @@ min(8, CPUs), with spawn-context worker processes. `media` also takes `--offline
 | `borders` | Cliopatria v0.2.0's polities + `pipeline/config/borders/` (`hierarchy.yaml`, `rules.yaml`, the era correction files and `acknowledged.yaml`) + NE land and lakes → a WBF2 field per step (`fd/borders/s/`), WBP2 preview chunks (`fd/borders/p/`), `polities.json` (`fd/borders/m/`) and the CC BY notice (`lic/`), skipping steps whose inputs are unchanged (`build/cache/borders/`), the review queue and the lakes and land `verify:bake` reads (3.3, 7.2). The global profile bakes every step, the fixture two from its excerpt, and the region profile none | about 22 CPU-seconds a step: about 41 min for all 529 with 8 workers on the M5 when every key changes, after 6 min selecting every step for the carry-through, 9 s when none changed; 38 s for the fixture's two steps with 8 workers [M] | local |
 | `names` | the borders record and cache (each step's Plain and carried land) + NE land + `pipeline/config/names.yaml` + the faces' WOFF files in `app/node_modules/@fontsource/` → the state names' chunks (`fd/names/`), each name fitted on its pieces, short and full, at its levels, its placements kept in `build/cache/names/`; fails on a character a name's face lacks (3.3, Names). The global and fixture profiles name every step they bake, the region profile none | 5.2 min for all 523 steps with 8 workers when nothing is cached (24 CPU-minutes), 53 s when everything is; 11 s for the fixture's two steps [M] | local |
 | `thematic` | RESOLVE, USGS petroleum, the 42 ranges → `.wot` + index + meta | RESOLVE `make_valid` 36 s + `coverage_simplify` 14 s [M]; rasterize + EDT ~2-5 min per layer [E] | local |
-| `labels` | range names → `lb/*.json` and the fontTools `.woff` subset; the state names come from `names`. Fails if any code point in any label (spaces and punctuation included) is missing from the subset. | seconds | local |
+| `settlement` | HYDE 3.2.1 baseline and Reba, Reitsma and Seto’s city tables → 75 dated fields (3.1 MB) and 1,744 city sites (231 KB), section 3.2 | dominated by unpacking the global HYDE grids | local |
+| `labels` | The first regional range labels use the anchors in the mountains’ metadata and the walk’s display face. The planned lettered labels use `lb/*.json` and a fontTools `.woff` subset. State names come from `names`. | seconds | local |
 | `events` | the pinned export + `event-classes.yaml` + `events-curated.yaml` → the scored table `ev/events.tsv.gz` for Meanwhile and lobby picks (3.4), with all accepted rows | 1 s for 29,649 events [M] | local |
 | `openings` | `explore/openings.yaml` + `ev/events.tsv.gz` in the profile's output root → the committed `explore/openings.lock.json` (3.4); it stops, naming `events`, when the events record's `inputs` differ from the current export and configs | under 1 s [M] | local |
 | `event-files` | that table and its pinned local export + the event, era and region configs + `explore/openings.lock.json`, whose openings join the overview → versioned overview and all-events `.wev`, or era pages above the thresholds, with percentile scores and display parents (3.4); runs for the fixture too | about 1 s for 30,070 rows [M] | local |

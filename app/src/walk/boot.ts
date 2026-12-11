@@ -41,6 +41,10 @@ import { lobbyPlaces } from '../lobby/places';
 import { attachBorderSteps } from '../borders/clockBorders';
 import { createSurfaceLook } from '../look/surfaceLook';
 import { MARK_GLYPHS } from '../marks/glyphs';
+import { GroundLayers } from '../ground/layers';
+import { GROUND_GLYPHS } from '../ground/places';
+import { ThematicTiles } from '../ground/thematic';
+import { SettlementField } from '../ground/settlement';
 import { summarizeFrames } from '../perf/frameStats';
 import type { MemoryAccount } from '../perf/memory';
 import { FrameContext } from '../scene/frameContext';
@@ -253,12 +257,31 @@ async function assemble(
   // names them: Explore's borders and the walks' border beats follow the world clock through them.
   // Without them neither draws borders. Where the release names the state names too, the look
   // cuts them with the borders.
+  const thematic = release.thematic
+    ? new ThematicTiles(renderer, streamer, release.thematic, release.dataHost)
+    : null;
+  if (thematic) made.push(() => thematic.dispose());
+  const settlement = release.settlement
+    ? new SettlementField(release.settlement, release.dataHost)
+    : null;
+  if (settlement) made.push(() => settlement.dispose());
+  const hasGround = Boolean(thematic || settlement || release.minerals);
   const look = createSurfaceLook(streamer.pools, release.surface, {
-    ...(explore ? { marks: MARK_GLYPHS } : {}),
+    ...(hasGround
+      ? { marks: { ...MARK_GLYPHS, ...GROUND_GLYPHS } }
+      : explore
+        ? { marks: MARK_GLYPHS }
+        : {}),
+    ...(thematic ? { thematic: thematic.uniforms } : {}),
+    ...(settlement ? { settlement: settlement.uniforms } : {}),
     ...(release.borderSteps ? { borderSteps: BORDER_TIER } : {}),
     ...(release.borderSteps && release.names ? { names: release.names.glyphs } : {}),
   });
   made.push(() => look.dispose());
+  const ground = hasGround
+    ? new GroundLayers(host, renderer.domElement, release, look, streamer, thematic, settlement)
+    : null;
+  if (ground) made.push(() => ground.dispose());
   const borders = attachBorderSteps(renderer, look.material, streamer, release, BORDER_TIER);
   if (borders) made.push(() => borders.dispose());
   const clearance = new ClearanceField(layer);
@@ -401,11 +424,13 @@ async function assemble(
       story = started.parts;
     }
     mode = next;
+    ground?.show(choice.kind === 'explore');
     sound.start(arrive === 'fly');
     measureLens();
     return next;
   };
   const finish = () => {
+    ground?.hide();
     mode?.end();
     mode = null;
     story = null;
@@ -525,6 +550,7 @@ async function assemble(
     if (mode) {
       globeFrame.place(camera, museum.globeMount, viewport);
       mode.afterPlace(globeFrame, now);
+      ground?.update(globeFrame, drawn, now);
     }
     look.update(now / 1000);
     museum.render(camera);
@@ -575,6 +601,8 @@ async function assemble(
     ready,
     inspectMemory(account) {
       streamer.inspectMemory?.(account);
+      thematic?.inspectMemory(account);
+      settlement?.inspectMemory(account);
       look.inspectMemory?.(account);
       borders?.inspectMemory(account);
       for (const { effects } of prepared.values()) effects.inspectMemory?.(account);

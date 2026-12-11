@@ -205,7 +205,11 @@ export const createSurfaceLook: CreateSurfaceLook = (pools, surface, options = {
         () => seaNames.screenBoxes(),
       )
     : null;
-  const fragment = lookFragment({ marks: marks !== null });
+  const fragment = lookFragment({
+    marks: marks !== null,
+    thematic: !!options.thematic,
+    settlement: !!options.settlement,
+  });
   // With the marks' table, the routes' cells head their index table, so the look reads as many
   // samplers as it does without marks.
   const routes = createRouteUniforms({ cellsInIndices: marks !== null });
@@ -219,6 +223,8 @@ export const createSurfaceLook: CreateSurfaceLook = (pools, surface, options = {
     ...seaNames.uniforms,
     ...marks?.uniforms,
     ...names?.uniforms,
+    ...options.thematic,
+    ...options.settlement,
   };
 
   const material = new MeshStandardMaterial({ roughness: 1, metalness: 1, envMapIntensity: 1 });
@@ -279,7 +285,7 @@ export const createSurfaceLook: CreateSurfaceLook = (pools, surface, options = {
     shader.fragmentShader = replaceAll(shader.fragmentShader, [
       [
         '#include <common>',
-        `#include <common>\n${fragment.pars}\n${climateFragmentPars(marks !== null)}\n${steps ? STEPS_FRAGMENT_PARS : ''}\n${names ? namesFragmentPars(marks !== null) : ''}\n${ASH_FRAGMENT_PARS}\n${routeFragmentPars(marks !== null)}`,
+        `#include <common>\n${fragment.pars}\n${climateFragmentPars(marks !== null, !!options.settlement)}\n${steps ? STEPS_FRAGMENT_PARS : ''}\n${names ? namesFragmentPars(marks !== null) : ''}\n${ASH_FRAGMENT_PARS}\n${routeFragmentPars(marks !== null)}`,
       ],
       [
         '#include <color_fragment>',

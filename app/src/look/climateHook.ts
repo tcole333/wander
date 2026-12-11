@@ -156,7 +156,7 @@ const vec3 = (hex: string) => `vec3(${linearRgb(hex).map(f).join(', ')})`;
  * After the look's pars: the uniforms and lookClimate(), which reads lookDirAt and LookSurface, and
  * with `marks`, the marks' cover, which it leaves unwashed.
  */
-export const climateFragmentPars = (marks: boolean) => /* glsl */ `
+export const climateFragmentPars = (marks: boolean, settledLand = false) => /* glsl */ `
 uniform float lookClimateStrength;
 uniform sampler2D lookClimateField;
 uniform vec4 lookClimateGrid;
@@ -198,8 +198,12 @@ void lookClimate(inout LookSurface s) {
     float rel = clamp(dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)) / ${f(CLIMATE_LOOK.frostLuminance)}, 0.3, 1.7);
     s.wash = c * ${f(CLIMATE_LOOK.frostMix)};
     s.albedo = mix(s.albedo, ${vec3(CLIMATE_LOOK.frost)} * rel, s.wash);
-    s.roughness = mix(s.roughness, ${f(CLIMATE_LOOK.coldRoughness)}, c * s.land);
-    s.metalness = mix(s.metalness, ${f(CLIMATE_LOOK.coldMetalness)}, c * s.land);
+    ${
+      settledLand
+        ? ''
+        : `s.roughness = mix(s.roughness, ${f(CLIMATE_LOOK.coldRoughness)}, c * s.land);
+    s.metalness = mix(s.metalness, ${f(CLIMATE_LOOK.coldMetalness)}, c * s.land);`
+    }
   } else {
     // A rosy copper blush.
     s.wash = t * a * ${f(CLIMATE_LOOK.copperMix)};
