@@ -5,6 +5,7 @@ import tamboraLock from '../../../stories/tambora/story.lock.json';
 import magellanText from '../../../stories/magellan/story.md?raw';
 import magellanLock from '../../../stories/magellan/story.lock.json';
 import type { StorySource } from '../walk/boot';
+import { storyIds } from './articlePath';
 import { withLock, type StoryLock } from './lock';
 import { glowsFromLock, meanwhileFromLock } from './meanwhile';
 import { parseStory } from './story';
@@ -17,10 +18,11 @@ function source(text: string, lock: StoryLock): StorySource {
   };
 }
 
-export const stories: readonly StorySource[] = [
-  source(tamboraText, tamboraLock),
-  source(magellanText, magellanLock),
-];
+const sources = {
+  tambora: source(tamboraText, tamboraLock),
+  magellan: source(magellanText, magellanLock),
+};
+export const stories: readonly StorySource[] = storyIds.map((id) => sources[id]);
 
 /** The dev page's ?story=; absent means the free globe, and a typo never plays another story. */
 export function storyNamed(id: string | null): StorySource | null {

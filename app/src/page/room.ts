@@ -1,9 +1,6 @@
-// The room (index.html's #room, room.css): the museum's dark room with the Wander mark in its
-// lamp's pool. It is the page's poster until the walk's first live frame, which it crossfades
-// into, its mark gliding onto the page's own as it goes, and the ground a failure plate stands on: cast brass with a Reload control when the data
-// does not arrive, and the story's own vellum card, its title and blurb, when this browser cannot
-// draw the globe, its GPU keeps dropping it, or the boot stops on anything else; Explore's card
-// carries its plaque's heading. The card offers a Reload unless the browser cannot draw.
+// The room holds the poster until the globe's first live frame. If data fails to arrive it
+// shows a brass plate with Reload. If the GPU keeps resetting or the boot stops for another
+// reason, it shows the chosen card. Browsers without WebGL open the articles (main.ts).
 import { EXPLORE_TITLE, EXPLORE_YEARS } from '../explore/copy';
 import type { Story } from '../story/story';
 import { button, el } from '../story/ui/dom';
@@ -74,14 +71,12 @@ export class Room {
 }
 
 /**
- * Why the story's card stands in the room: the browser cannot draw, the GPU dropped it twice, or
+ * Why the story's card stands in the room: the GPU dropped it twice, or
  * the boot stopped on something else.
  */
-export type Unable = 'cannot-draw' | 'lost-twice' | 'stopped';
+export type Unable = 'lost-twice' | 'stopped';
 
 const NOTES: Record<Unable, string> = {
-  'cannot-draw':
-    'This browser cannot draw the globe. It needs WebGL 2 with hardware acceleration turned on, as in current Chrome, Safari or Firefox.',
   'lost-twice':
     'The graphics card reset twice in a few minutes. Close other heavy tabs, then reload.',
   stopped: 'The globe stopped before it was ready. Reload to try again.',
@@ -141,7 +136,7 @@ function cardPlate(
   }
   const foot = el('footer', 'plate-foot');
   foot.append(el('p', 'plate-note', NOTES[why]));
-  if (why !== 'cannot-draw') foot.append(reload());
+  foot.append(reload());
   sheet.append(foot);
   plate.append(sheet);
   return plate;

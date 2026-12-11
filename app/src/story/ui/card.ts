@@ -6,6 +6,7 @@
 // into a footnote at its foot, with the Credits link beside them, which opens the Credits panel.
 // A small brass knob in its head folds all but the date line and the title away (fold.ts), and the
 // card, folded, no longer stands in the globe's way. The story's controls live on the time ruler.
+import { articlePath } from '../articlePath';
 import { creditsLink } from '../../page/creditsPanel';
 import type { WalkState } from '../contract';
 import type { LockedFile } from '../lock';
@@ -26,6 +27,7 @@ export class BeatCard {
   readonly #figure = el('figure', 'wu-figure');
   readonly #foot = el('footer', 'wu-foot');
   readonly #sources = el('ol', 'wu-sources');
+  readonly #article = el('a', 'wu-article-link', 'Read article');
   readonly #sourcesToggle: HTMLButtonElement;
   readonly #fold: Fold;
   /** Where the images are, as the release's other keys are. */
@@ -52,7 +54,9 @@ export class BeatCard {
     sourcesFold.append(this.#sources);
     sourcesFold.addEventListener('transitionend', () => this.#checkOverflow());
     const line = el('div', 'wu-foot-line');
-    line.append(this.#sourcesToggle, creditsLink('wu-card-credits'));
+    this.#article.target = '_blank';
+    this.#article.rel = 'noopener';
+    line.append(this.#sourcesToggle, this.#article, creditsLink('wu-card-credits'));
     this.#foot.append(line, sourcesFold);
 
     this.#fold = new Fold({
@@ -88,7 +92,10 @@ export class BeatCard {
     const beat = state.story.beats[state.beat] ?? null;
     if (beat === this.#beat) return;
     this.#beat = beat;
-    if (beat) this.#show(beat);
+    if (beat) {
+      this.#article.href = articlePath(state.story.id, beat.id);
+      this.#show(beat);
+    }
   }
 
   #show(beat: StoryBeat): void {

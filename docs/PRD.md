@@ -144,8 +144,8 @@ synthesis falls short. A music score and narration are candidates for after v1.
 
 Every story is also readable as a plain illustrated article: the same text, images, dates, and
 sources on a normal web page. It is linkable and shareable, and it is what visitors see when WebGL
-is unavailable. It arrives in milestone 5; until then those visitors get the story's card, its
-title and blurb.
+is unavailable. The lobby links to the reading index at `/stories/`. Each beat card links to its
+place in the article. Before a story is chosen, a browser without WebGL opens the reading index.
 
 ### Credits
 

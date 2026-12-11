@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig } from 'vitest/config';
+import { articles } from './scripts/articles.ts';
 import { labReports } from './e2e/lab/reports.ts';
 import { DISK_INPUTS } from './scripts/diskInputs.ts';
 
@@ -7,7 +8,7 @@ const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
 export default defineConfig({
   // labReports: the dev server writes what lab pages post to build/lab/ (e2e/lab/reports.ts).
-  plugins: [labReports()],
+  plugins: [articles(), labReports()],
   resolve: {
     alias: { '@shared': fileURLToPath(new URL('../shared', import.meta.url)) },
   },

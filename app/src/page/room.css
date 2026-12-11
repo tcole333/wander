@@ -289,3 +289,7 @@
 .plate-foot .plate-button {
   margin-top: 16px;
 }
+
+.room-reading {
+  color: var(--ivory);
+}
