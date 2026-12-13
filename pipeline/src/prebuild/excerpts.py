@@ -33,7 +33,7 @@ import netCDF4
 import numpy as np
 import shapely
 
-from prebuild import cliopatria, events, geography, modera, settlement
+from prebuild import cliopatria, events, geography, modera, oil, settlement
 from prebuild.codes import round_half_away
 from prebuild.config import FixtureConfig, load_fixture
 from prebuild.cube import BORDER, TILE, Tile, corner, dir_to_lonlat, st_to_dir
@@ -94,6 +94,7 @@ def run(ctx: Context) -> None:
     write_events_excerpt(ctx, registry, folder / "events")
     write_cliopatria_excerpt(ctx, registry, folder / cliopatria.EXCERPT)
     settlement.write_excerpt(ctx)
+    oil.write_excerpt(ctx)
     geography.write_excerpt(ctx)
     write_ground_credits(registry, folder)
     total = sum(path.stat().st_size for path in folder.rglob("*") if path.is_file())
@@ -105,6 +106,7 @@ def run(ctx: Context) -> None:
 def write_ground_credits(registry: dict[str, Source], folder: Path) -> None:
     groups = {
         "geography": geography.SOURCES.values(),
+        "oil": oil.SOURCES,
         "settlement": [
             (settlement.HYDE, settlement.ARCHIVE),
             *((settlement.CITY_SOURCE, name) for name in settlement.CITY_FILES),

@@ -68,6 +68,8 @@ def test_the_registry_pins_each_source_and_its_files():
         "noaa-gml-mauna-loa-co2": ["co2_annmean_mlo.txt", "co2_mm_mlo.txt"],
         "owid-population": ["953903.metadata.json", "population.csv"],
         "maddison-project-2023": ["mpd2023_web.xlsx"],
+        "ross-mahdavi-2015": ["oil.csv"],
+        "sodir-20261213": ["field_production_yearly.csv", "fldArea.zip"],
         "wikidata-events-20260928": ["events.tsv.gz", "export.json"],
     }
 

@@ -315,6 +315,44 @@ source_url = "https://www.sciencebase.gov/catalog/file/get/60ad2fd7d34e4043c850e
 bytes = 22757
 sha256 = "d5dc8aa15e5f6767750bc234466ca3bf80731d382dd2b6e19bba69ea54c109fa"
 
+# The original CSV has the checksum in Dataverse's record. The default export is a converted TSV.
+[ross-mahdavi-2015]
+name = "Oil and Gas Data, 1932-2014"
+version = "Harvard Dataverse V2 (2015-09-24)"
+license = "CC0-1.0"
+license_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+attribution = "Michael Ross and Paasha Mahdavi (2015), Oil and Gas Data, 1932-2014. Harvard Dataverse, V2, DOI 10.7910/DVN/ZTPW0Y. Annual oil production in metric tonnes."
+landing_page = "https://doi.org/10.7910/DVN/ZTPW0Y"
+retrieved = "2026-12-13"
+
+[[ross-mahdavi-2015.files]]
+path = "sources/ross-mahdavi-2015/oil.csv"
+source_url = "https://dataverse.harvard.edu/api/access/datafile/2710988?format=original"
+bytes = 3790276
+sha256 = "8b9a63557c095da3599f34690972373c579b5576eeea18e68c44961b35ad3318"
+
+# Both Directorate exports change. Keep these snapshots together when updating the pins.
+[sodir-20261213]
+name = "Norwegian Offshore Directorate, annual production by field and field outlines"
+version = "FactPages and FactMaps exports retrieved 2026-12-13"
+license = "NLOD-2.0"
+license_url = "https://data.norge.no/nlod/en/2.0"
+attribution = "Norwegian Offshore Directorate, FactPages and FactMaps. Net oil by field through 2000, converted from million standard cubic metres to standard cubic metres. Representative points derived from field outlines."
+landing_page = "https://www.sodir.no/en/facts/data-and-analyses/open-data/"
+retrieved = "2026-12-13"
+
+[[sodir-20261213.files]]
+path = "sources/sodir-20261213/field_production_yearly.csv"
+source_url = "https://factpages.sodir.no/public?/Factpages/external/tableview/field_production_yearly&rs:Command=Render&rc:Toolbar=false&rc:Parameters=f&IpAddress=not_used&CultureCode=en&rs:Format=CSV&Top100=false"
+bytes = 138510
+sha256 = "1e4025944eec7e5aee91316c98da2a8f4b2277de80543eed93a30320842ea1f7"
+
+[[sodir-20261213.files]]
+path = "sources/sodir-20261213/fldArea.zip"
+source_url = "https://factpages.sodir.no/downloads/csv/fldArea.zip"
+bytes = 911840
+sha256 = "5a45c88b5b8a36fbcca16db87a71ae82cf1471b54ce001772281279489039bb4"
+
 # USGS's selected mines, deposits and districts of 22 critical minerals as of 2017 (Professional
 # Paper 1802): an Esri file geodatabase in a zip, read with GDAL or pyogrio's OpenFileGDB driver.
 # Its layers are PP1802_CritMin_pts (2,121 points) and PP1802_CritMin_polys (4 multipolygons), both

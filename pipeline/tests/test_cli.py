@@ -220,6 +220,7 @@ def test_the_stages_that_have_landed_are_registered_in_order():
         "thematic",
         "minerals",
         "settlement",
+        "oil",
         "events",
         "openings",
         "event-files",
