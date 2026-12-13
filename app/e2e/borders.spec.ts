@@ -14,8 +14,8 @@ const RENDERER: Record<string, RegExp> = {
   swiftshader: /SwiftShader/,
   'gpu-chromium': /Metal/,
 };
-/** The look's fragment samplers, as many as without the steps (e2e/marks.spec.ts). */
-const SAMPLERS_MAX = 13;
+/** The full globe uses 15 fragment samplers. The vertex edge table takes the last unit. */
+const SAMPLERS_MAX = 15;
 /**
  * A line drawn brightens the metal along it by at least `DRAWN` of its light, and an outer line's
  * shadow, a hairline under a pixel wide at CI's pixel ratio, darkens it by at least `SHADOWED`; one
@@ -61,6 +61,9 @@ test('runs on the renderer its project names, without errors', () => {
 });
 
 test('reads the steps through the border field’s one sampler', () => {
+  expect(report.samplers.names).toEqual(
+    expect.arrayContaining(['groundPool', 'groundIndex', 'inhabitedField']),
+  );
   expect(report.samplers.names.filter((name) => name.startsWith('lookBorder'))).toEqual([
     'lookBorderField',
   ]);
