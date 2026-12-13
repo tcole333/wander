@@ -6,10 +6,13 @@ import type { FrameContext } from '../scene/frameContext';
 import { GREGORIAN, HISTORICAL, yearLabel, type Calendar } from '../story/dates';
 import { dirOf } from '../story/effects/geo';
 import type { LonLat } from '../story/story';
-import { el } from '../story/ui/dom';
+import { button, el } from '../story/ui/dom';
 import { worldClock } from '../time/worldClock';
 import type { ViewState } from '../view/viewState';
+import type { Mode } from '../walk/mode';
+import { californiaNames, californiaVisit } from './california';
 import { loadJson, THEMES, type City, type Deposit } from './data';
+import { LocalNames } from './localNames';
 import { localPlaces, mineralSites, type MineralSite } from './places';
 import type { SettlementField } from './settlement';
 import type { ThematicTiles } from './thematic';
@@ -24,6 +27,7 @@ const fields = {
   cropland: 'Cropland',
   grazing: 'Grazing land',
   cities: 'Historical cities',
+  names: 'Local names',
 };
 type Field = keyof typeof fields;
 const PEOPLE = ['settled', 'cropland', 'grazing'] as const;
@@ -31,7 +35,7 @@ const sphere = new Sphere(new Vector3(), 1);
 const emptyTiles = [] as const;
 
 export class GroundLayers {
-  readonly #panel = el('details', 'ground-panel');
+  readonly panel = el('details', 'ground-panel');
   readonly #legend = el('p', 'ground-observation');
   readonly #reading = el('p', 'ground-reading');
   readonly #nearby = el('ul', 'ground-nearby');
@@ -39,6 +43,15 @@ export class GroundLayers {
   readonly #labels = Array.from({ length: 3 }, () => el('span', 'ground-range'));
   readonly #controls = new Map<Field, HTMLInputElement>();
   readonly #abort = new AbortController();
+  readonly #names: LocalNames;
+  readonly #visitButton = button('ground-visit', 'Visit California in 1847', () => {
+    if (!this.#visit) return;
+    const { view, day, spanDays } = californiaVisit;
+    this.#controls.get('names')!.checked = true;
+    this.panel.open = false;
+    this.#visit(view, day, spanDays);
+  });
+  #visit: Mode['visit'];
   readonly #places = new Map<string, string>();
   #deposits: MineralSite[] = [];
   #cities: City[] = [];
@@ -62,8 +75,10 @@ export class GroundLayers {
     readonly thematic: ThematicTiles | null,
     readonly settlement: SettlementField | null,
   ) {
-    this.#panel.append(el('summary', undefined, 'Layers'));
+    this.panel.append(el('summary', undefined, 'Layers'));
+    const frame = el('div', 'ground-frame wu-brass');
     const sheet = el('div', 'ground-sheet');
+    this.#visitButton.textContent = 'California · 1847';
     const add = (title: string, available: Field[]) => {
       if (!available.length) return;
       const group = el('fieldset');
@@ -75,7 +90,10 @@ export class GroundLayers {
         this.#controls.set(key, input);
         const label = el('label');
         label.append(input, document.createTextNode(fields[key]));
-        group.append(label);
+        const row = el('div', 'ground-row');
+        row.append(label);
+        if (key === 'names') row.append(this.#visitButton);
+        group.append(row);
       }
       sheet.append(group);
     };
@@ -83,10 +101,13 @@ export class GroundLayers {
     if (release.minerals) ground.push('minerals');
     if (release.thematic?.mountains) ground.push('volcanoes');
     add('Physical geography', ground);
-    if (release.settlement) add('People and land', ['settled', 'cropland', 'grazing', 'cities']);
-    sheet.append(this.#legend, this.#reading, this.#nearby);
-    this.#panel.append(sheet);
-    root.append(this.#panel, this.#tooltip, ...this.#labels);
+    if (release.settlement)
+      add('People and land', ['settled', 'cropland', 'grazing', 'cities', 'names']);
+    this.#names = new LocalNames(root, look);
+    sheet.append(this.#legend, this.#reading, this.#names.list, this.#names.note, this.#nearby);
+    frame.append(sheet);
+    this.panel.append(frame);
+    root.append(this.panel, this.#tooltip, ...this.#labels);
     const { signal } = this.#abort;
     canvas.addEventListener(
       'pointermove',
@@ -106,26 +127,30 @@ export class GroundLayers {
         { signal },
       );
     }
-    this.#panel.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.#panel.open) {
-        this.#panel.open = false;
-        this.#panel.querySelector('summary')?.focus();
+    this.panel.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.panel.open) {
+        this.panel.open = false;
+        this.panel.querySelector('summary')?.focus();
       }
       e.stopPropagation();
     });
     this.hide();
   }
 
-  show(explore: boolean): void {
-    this.#calendar = explore ? HISTORICAL : GREGORIAN;
-    this.#panel.hidden = false;
+  show(visit: Mode['visit']): void {
+    this.#visit = visit;
+    this.#visitButton.hidden = !visit;
+    this.#calendar = visit ? HISTORICAL : GREGORIAN;
+    this.panel.hidden = false;
     this.#selection = '';
     this.#lastRead = -Infinity;
   }
   hide(): void {
     this.#calendar = null;
-    this.#panel.open = false;
-    this.#panel.hidden = this.#tooltip.hidden = true;
+    this.#visit = undefined;
+    this.#names.set([]);
+    this.panel.open = false;
+    this.panel.hidden = this.#tooltip.hidden = true;
     this.#pointer = null;
     this.#places.clear();
     for (const label of this.#labels) label.hidden = true;
@@ -172,7 +197,9 @@ export class GroundLayers {
   update(frame: FrameContext, view: ViewState, now: number): void {
     if (!this.#calendar) return;
     if (!this.#loading && now >= this.#nextLoad) this.#loading = this.#load();
-    const year = this.#calendar.civil(worldClock.state().day).year;
+    const day = worldClock.state().day;
+    const year = this.#calendar.civil(day).year;
+    const names = this.enabled('names') && view.viewKm <= 2200 ? californiaNames(day) : [];
     const at: LonLat = [view.lon, view.lat];
     const mask = (keys: readonly Field[]) =>
       keys.reduce((value, k, i) => value + (this.enabled(k) ? 1 << i : 0), 0);
@@ -190,7 +217,8 @@ export class GroundLayers {
       Math.round(view.lon / step),
       Math.round(view.lat / step),
       zoom,
-      mask(['cities', 'minerals', 'settled', 'volcanoes']),
+      mask(['cities', 'minerals', 'volcanoes']),
+      ...names.map((p) => p.name),
       view.viewKm <= 3500,
       view.viewKm <= 7500,
     ].join('/');
@@ -204,7 +232,7 @@ export class GroundLayers {
           cities: this.enabled('cities'),
           minerals: this.enabled('minerals'),
           volcanoes: this.enabled('volcanoes'),
-          settled: this.enabled('settled'),
+          names,
         },
         this.#cities,
         this.#deposits,
@@ -215,12 +243,17 @@ export class GroundLayers {
       );
       this.#places.clear();
       for (const p of places) this.#places.set(p.mark.id, p.label);
-      this.#nearby.replaceChildren(...places.slice(0, 6).map((p) => el('li', undefined, p.label)));
+      this.#names.set(places);
+      this.#nearby.replaceChildren(
+        ...places
+          .filter((p) => !p.site)
+          .slice(0, 6)
+          .map((p) => el('li', undefined, p.label)),
+      );
     }
-    this.#rangeLabels(frame, view.viewKm);
     if (now - this.#lastRead < 100) return;
     this.#lastRead = now;
-    if (this.#panel.open) {
+    if (this.panel.open) {
       this.#reading.textContent = this.#area(at, view.viewKm);
       const field = this.settlement;
       this.#legend.textContent =
@@ -235,12 +268,12 @@ export class GroundLayers {
                 : 'Reading land-use estimate…';
     }
     const pointer = this.#pointer;
-    if (!pointer || !frame.cam || !frame.globe || this.#panel.open) {
+    if (!pointer || !frame.cam || !frame.globe || this.panel.open) {
       this.#tooltip.hidden = true;
       return;
     }
     const { x, y } = pointer;
-    const hit = this.look.marks?.hit(x, y);
+    const hit = this.look.marks?.hit(x, y) ?? this.#names.hit(x, y);
     let label = hit ? this.#places.get(hit) : undefined;
     if (!hit) {
       this.#dir
@@ -270,6 +303,13 @@ export class GroundLayers {
     }
   }
 
+  /** Use the seals' final positions, including any that moved apart to share a site. */
+  placeNames(frame: FrameContext, km: number): void {
+    if (!this.#calendar) return;
+    this.#names.place(frame.viewport.width, frame.viewport.height, this.panel.open);
+    this.#rangeLabels(frame, km);
+  }
+
   #area(at: LonLat, viewKm: number): string {
     if (!this.thematic) return '';
     const e = this.enabled('ecoregions') ? this.thematic.featureAt('ecoregions', at) : undefined;
@@ -292,6 +332,9 @@ export class GroundLayers {
         if (Math.abs(p.x) > 0.84 || Math.abs(p.y) > 0.66 || Math.abs(p.z) > 1) continue;
         const x = (0.5 + p.x / 2) * frame.viewport.width,
           y = (0.5 - p.y / 2) * frame.viewport.height;
+        if (this.panel.open && x > frame.viewport.width - 439) continue;
+        if (this.#names.intersects({ left: x - 75, right: x + 75, top: y - 12, bottom: y + 12 }))
+          continue;
         if (positions.some((prev) => Math.abs(prev.x - x) < 150 && Math.abs(prev.y - y) < 36))
           continue;
         const label = this.#labels[used++]!;
@@ -308,7 +351,7 @@ export class GroundLayers {
   dispose(): void {
     this.#abort.abort();
     this.hide();
-    this.#panel.remove();
+    this.panel.remove();
     this.#tooltip.remove();
     for (const label of this.#labels) label.remove();
   }

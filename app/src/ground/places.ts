@@ -17,11 +17,17 @@ const SUNDA: { name: string; at: LonLat }[] = [
   { name: 'Tambora', at: [118, -8.25] },
   { name: 'Sangeang Api', at: [119.07, -8.2] },
 ];
-/** Valley location of the 1847–48 account in California State Parks, not a surveyed village footprint. */
-const CULLUMAH: LonLat = [-120.89, 38.8];
+
+export interface LocalName {
+  id: string;
+  at: LonLat;
+  name: string;
+  detail: string;
+}
 
 export interface GroundPlace {
   mark: MarkSpec;
+  site?: LocalName;
   label: string;
 }
 export interface MineralSite {
@@ -44,7 +50,7 @@ export function mineralSites(rows: Deposit[]): MineralSite[] {
 export interface PlaceLayers {
   minerals: boolean;
   cities: boolean;
-  settled: boolean;
+  names: readonly LocalName[];
   volcanoes: boolean;
 }
 
@@ -72,7 +78,7 @@ export function localPlaces(
   deposits: readonly MineralSite[],
 ): GroundPlace[] {
   if (viewKm > 7500) return [];
-  const candidates: { at: LonLat; rank: number; make: () => GroundPlace }[] = [];
+  const candidates: { at: LonLat; rank: number; site?: LocalName; make: () => GroundPlace }[] = [];
   const within = Math.max(35, viewKm * 0.72);
   const add = (
     id: string,
@@ -81,14 +87,17 @@ export function localPlaces(
     glyph: string,
     label: () => string,
     priority = 0,
+    site?: LocalName,
   ) => {
     if (distance > within) return;
     const rank = priority - distance / within;
     candidates.push({
       at: point,
       rank,
+      site,
       make: () => ({
         label: label(),
+        site,
         mark: {
           id: 'ground/' + id,
           at: point,
@@ -134,20 +143,22 @@ export function localPlaces(
         0.65,
       );
     }
-  if (layers.settled && (year === 1847 || year === 1848)) {
+  for (const site of layers.names) {
     add(
-      'cullumah',
-      CULLUMAH,
-      arcKm(at, CULLUMAH),
+      'name/' + site.id,
+      site.at,
+      arcKm(at, site.at),
       'city',
-      () => 'Cullumah · Nisenan and foothill Miwok home along the American River, 1847–48',
+      () => site.name + ' · ' + site.detail,
       1.2,
+      site,
     );
   }
-  // Keep neighbouring sites distinct at this scale. A closer view reveals the rest.
+  // Thin dense catalogues, but let the screen placement of local names decide which fit.
   const places: GroundPlace[] = [];
   for (const entry of candidates.sort((a, b) => b.rank - a.rank)) {
-    if (places.some((p) => arcKm(p.mark.at, entry.at) < viewKm * 0.032)) continue;
+    if (places.some((p) => !(entry.site && p.site) && arcKm(p.mark.at, entry.at) < viewKm * 0.032))
+      continue;
     places.push(entry.make());
     if (places.length === 16) break;
   }

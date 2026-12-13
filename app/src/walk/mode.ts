@@ -22,6 +22,8 @@ export type ModeAudio =
   | null;
 
 export interface Mode {
+  /** In Explore, visit a dated place from Layers with the free clock and camera. */
+  visit?: (view: ViewState, day: number, spanDays: number) => void;
   /** Calls `cb` when the dive into the mode has landed. */
   landed(cb: () => void): Unsubscribe;
   /** How far right what the mode stands at the left shifts the lens, in CSS px, measured now. */

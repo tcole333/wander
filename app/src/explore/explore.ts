@@ -351,6 +351,15 @@ export function startExplore({
   };
 
   return {
+    visit(view, day, spanDays) {
+      if (left) return;
+      if (!dived) land();
+      labels?.unpin();
+      arriving = null;
+      flight = reducedMotion() ? null : new FreeFlight(control.current, view);
+      if (!flight) control.go(view, true);
+      time.fly(day, spanDays, { jump: true, durationS: flight?.seconds });
+    },
     landed(cb) {
       landings.add(cb);
       return () => landings.delete(cb);

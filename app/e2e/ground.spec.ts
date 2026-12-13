@@ -1,6 +1,6 @@
 // Visitor views for the two foundations. Run in app/ with
 // npm run e2e:gpu -- e2e/ground.spec.ts --workers=1
-// Set WANDER_GROUND_RENDERS=1 to attach the three California views from the production entry.
+// Set WANDER_GROUND_RENDERS=1 to attach California views from the production entry.
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { dayFromIso } from '../src/story/dates';
@@ -58,7 +58,49 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
   await expect(date).toContainText('1500', { timeout: 120_000 });
   // The opening's flight completes before a visitor can drive the camera and clock.
   await page.waitForFunction(() => window.__wanderView?.ready(), null, { timeout: 90_000 });
+  const visit = layers.getByRole('button', { name: 'Visit California in 1847' });
+  await visit.click();
+  const names = page.locator('.ground-name:visible');
+  await page.waitForFunction(
+    () =>
+      !window.__worldTime?.moving() &&
+      window.__wanderView?.ready() &&
+      document.querySelector('.ground-name'),
+    null,
+    { timeout: 90_000 },
+  );
+  await expect(names).toHaveCount(5);
+  const town = page.locator('.ground-name').filter({ hasText: /Yerba Buena|San Francisco/ });
+  await expect(town).toHaveText('Yerba Buena');
+  const day = () => page.evaluate(() => window.__worldTime!.state().day);
+  expect(await day()).toBe(dayFromIso('1847-01-29'));
+  await render('Yerba Buena on 29 January');
+  await page.keyboard.press('ArrowRight');
+  await expect(town).toHaveText('San Francisco');
+  await expect.poll(day).toBe(dayFromIso('1847-01-30'));
+  await render('San Francisco on 30 January');
+  const viewport = page.viewportSize()!;
+  if (viewport.width > 960) {
+    await page.setViewportSize({ width: 960, height: 600 });
+    await expect(page.locator('.ground-name').filter({ hasText: 'Monterey' })).toBeInViewport();
+    await expect(names).toHaveCount(5);
+    await render('California in a compact window');
+    await page.setViewportSize(viewport);
+  }
+  await layers.locator('summary').click();
+  await expect(date).toHaveText('Land-use estimate · 1840', { timeout: 90_000 });
+  await layers.getByRole('button', { name: 'Cullumah' }).click();
+  await expect(layers.locator('.ground-note')).toContainText('Nisenan');
+  await expect(page.locator('.ground-name.is-selected')).toHaveText('Cullumah');
+  await layers.getByLabel('Settled land').uncheck();
+  await expect(names).toHaveCount(5);
+  await layers.getByLabel('Local names').uncheck();
+  await expect(names).toHaveCount(0);
+  await expect(layers.locator('.ground-note')).toBeEmpty();
+  await layers.getByLabel('Settled land').check();
+  await layers.getByLabel('Local names').check();
   await seek('1847-07-01', 18000);
+  await expect(names).toHaveCount(0);
   await expect(date).toHaveText('Land-use estimate · 1840', { timeout: 90_000 });
   await expect(area).toContainText(/grasslands|Grasslands/, { timeout: 90_000 });
   await render('California at world scale');
@@ -86,6 +128,7 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
     await page.locator('.lobby-plaque[data-story="' + story + '"]').click();
     await expect(page.locator('body')).toHaveAttribute('data-lobby', 'gone', { timeout: 90_000 });
     await layers.locator('summary').click();
+    await expect(visit).toBeHidden();
     await layers.getByLabel('Settled land').check();
     await expect(date).toHaveText('Land-use estimate · 1500', { timeout: 90_000 });
     await layers.locator('summary').click();

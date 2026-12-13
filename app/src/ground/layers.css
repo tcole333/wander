@@ -2,71 +2,248 @@
   position: absolute;
   z-index: 12;
   top: 22px;
-  right: 89px;
-  font: 15px/1.35 var(--reading);
+  right: 26px;
+  font: 15px/1.32 var(--reading);
   color: var(--ivory);
 }
 .ground-panel summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: max-content;
   margin-left: auto;
+  margin-right: 63px;
   cursor: pointer;
-  padding: 6px 13px;
+  padding: 7px 15px;
   border: 1px solid var(--brass-lo);
   border-radius: 2px;
   background: var(--brushed), linear-gradient(150deg, #3d3124, #201811);
   color: var(--brass-hi);
-  font: small-caps 14px var(--display);
-  letter-spacing: 0.055em;
-  box-shadow: var(--cast-near);
+  font: small-caps 14px/18px var(--display);
+  letter-spacing: 0.065em;
+  box-shadow:
+    inset 1px 1px 0 #f7d59440,
+    var(--cast-near);
+}
+.ground-panel summary::-webkit-details-marker {
+  display: none;
+}
+.ground-panel summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.ground-panel[open] summary::before {
+  transform: translateY(2px) rotate(225deg);
+}
+.ground-panel summary:hover,
+.ground-panel[open] summary {
+  color: #f8e2ae;
+  border-color: var(--brass);
+}
+/* Layers borrows Meanwhile's place while the sheet is open. */
+.ground-panel[open] ~ .wu-mode > .wu-meanwhile,
+.ground-panel[open] ~ .wu-mode > .wu-legend {
+  visibility: hidden;
+}
+@media (min-height: 860px) {
+  .ground-panel[open] ~ .wu-explore > .wu-legend.is-shown {
+    visibility: visible;
+  }
+  .ground-panel[open]:has(~ .wu-explore > .wu-legend.is-shown) .ground-sheet {
+    max-height: calc(100dvh - 335px);
+  }
+}
+.ground-frame {
+  box-sizing: border-box;
+  width: min(330px, calc(100vw - 40px));
+  margin-top: 10px;
+  padding: 13px;
 }
 .ground-sheet {
-  width: 254px;
-  max-height: calc(100vh - 200px);
+  box-sizing: border-box;
+  max-height: calc(100dvh - 248px);
   overflow: auto;
-  margin-top: 5px;
-  padding: 12px 15px;
-  border: 1px solid var(--brass-lo);
-  border-radius: 2px;
+  padding: 16px;
   background: var(--fiber), var(--vellum-light), var(--vellum-ground);
-  color: #322515;
-  box-shadow: var(--cast);
+  color: var(--ink);
+  text-shadow: var(--engraved);
+  box-shadow:
+    inset 1px 1px 0 #ffebbd,
+    inset 0 -2px 3px #4528084d,
+    var(--cast-near);
+  scrollbar-color: var(--brass-lo) transparent;
+  scrollbar-width: thin;
 }
 .ground-sheet fieldset {
-  margin: 0 0 9px;
-  padding: 0 0 8px;
+  min-inline-size: 0;
+  margin: 0 0 12px;
+  padding: 0 0 10px;
   border: 0;
-  border-bottom: 1px solid #795d3a55;
+  border-bottom: 1px solid #795d3a66;
+}
+.ground-sheet fieldset:last-of-type {
+  margin-bottom: 0;
+  border: 0;
+  padding-bottom: 0;
 }
 .ground-sheet legend {
-  padding: 0 0 4px;
-  color: #644625;
-  font: small-caps 14px var(--display);
-  letter-spacing: 0.035em;
+  padding: 0 0 6px;
+  color: var(--ink-soft);
+  font: small-caps 15px var(--display);
+  letter-spacing: 0.065em;
 }
+.ground-row,
 .ground-sheet label {
   display: flex;
   align-items: center;
-  gap: 7px;
-  min-height: 23px;
+}
+.ground-sheet label {
+  flex: 1;
+  gap: 10px;
+  min-height: 24px;
   cursor: pointer;
 }
+.ground-sheet label:hover {
+  color: var(--garnet);
+}
 .ground-sheet input {
-  accent-color: var(--garnet);
+  appearance: none;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #75552e;
+  box-shadow:
+    inset 1px 1px 2px #39210d60,
+    0 1px 0 #ffeac5b0;
+  background: #68491c1a;
+  cursor: pointer;
+  margin: 0;
+  border-radius: 2px;
+}
+.ground-sheet input:checked {
+  background: linear-gradient(#571c25, var(--garnet));
+}
+.ground-sheet input:checked::after {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 8px;
+  margin-left: 4px;
+  border: solid #ffeac3;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(42deg);
+}
+.ground-sheet :focus-visible {
+  outline: 2px solid var(--garnet);
+  outline-offset: 2px;
+}
+.ground-visit {
+  font: italic 14px var(--reading);
+  color: var(--garnet);
+  background: none;
+  padding: 2px 0;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgb(112 39 53 / 0.6);
+}
+.ground-visit:hover {
+  text-decoration-color: currentColor;
 }
 .ground-sheet p {
-  margin: 3px 0;
+  margin: 0;
 }
 .ground-sheet p:empty,
 .ground-nearby:empty {
   display: none;
 }
+.ground-observation:not(:empty),
+.ground-observation:empty + .ground-reading:not(:empty),
+.ground-reading:empty + .ground-index:not(:empty),
+.ground-note:empty + .ground-nearby:not(:empty) {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #795d3a66;
+}
 .ground-observation {
+  font-size: 14px;
   font-style: italic;
+  color: var(--ink-soft);
+}
+.ground-sheet .ground-reading {
+  margin-top: 4px;
+  font-weight: 600;
+}
+.ground-index:not(:empty) {
+  margin: 7px 0 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+}
+.ground-choice {
+  color: var(--garnet);
+  background: none;
+  padding: 2px 0;
+  font: 14px/19px var(--reading);
+  text-align: left;
+  border: 0;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+.ground-choice::before {
+  content: '◇';
+  margin-right: 6px;
+  font-size: 11px;
+}
+.ground-choice[aria-pressed='true'] {
+  font-weight: 600;
+}
+.ground-choice[aria-pressed='true']::before {
+  content: '◆';
+}
+.ground-choice:hover {
+  text-decoration: underline;
+}
+.ground-note {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.ground-name.is-selected {
+  background: var(--brushed), linear-gradient(#672631, #431920);
+  outline: 1px solid var(--brass-lit);
+  box-shadow: var(--cast-near);
 }
 .ground-nearby {
-  font-size: 13px;
+  font-size: 14px;
   margin: 5px 0 0;
-  padding-left: 17px;
+  padding-left: 0;
+  list-style: none;
+}
+.ground-nearby li {
+  padding: 4px 0;
+}
+.ground-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  pointer-events: none;
+  white-space: nowrap;
+  font: 600 16px/22px var(--reading);
+  color: #ffe9bf;
+  letter-spacing: 0.012em;
+  padding: 0 4px;
+  text-shadow:
+    0 1px 2px #110905,
+    0 -1px 2px #110905,
+    1px 0 2px #110905,
+    -1px 0 2px #110905,
+    0 0 5px #110905;
 }
 .ground-tooltip,
 .ground-range {

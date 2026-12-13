@@ -392,7 +392,7 @@ async function assemble(
       next = startExplore({
         root: host,
         canvas: renderer.domElement,
-        chrome: chrome?.parts,
+        chrome: [...(chrome?.parts ?? []), ...(ground ? [ground.panel] : [])],
         control,
         sound,
         arrive,
@@ -424,7 +424,7 @@ async function assemble(
       story = started.parts;
     }
     mode = next;
-    ground?.show(choice.kind === 'explore');
+    ground?.show(next.visit);
     sound.start(arrive === 'fly');
     measureLens();
     return next;
@@ -555,6 +555,7 @@ async function assemble(
     look.update(now / 1000);
     museum.render(camera);
     mode?.ui(drawn, now);
+    ground?.placeNames(globeFrame, drawn.viewKm);
     chrome?.update();
     sound?.update(mode?.audio() ?? null, drawn, dt, lobby?.returning);
 

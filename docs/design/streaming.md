@@ -406,13 +406,19 @@ Explore and both walks read the last observation at or before their clock, withi
 The Layers panel gives its source year. Scrubbing clears the former field while the new year loads.
 The city catalogue in `fd/settlement/<sha16>.json` holds a name, location and dated population
 samples per site. A seal quotes its source year. Between observations at most a century apart,
-it quotes the earlier count. The separate 1847–48 account names the valley of Cullumah on the
-American River. Credits gives the source for each kind of evidence.
+it quotes the earlier count.
+
+Local names have their own switch and dates. The first selection covers five places in California
+in 1846–48. These dates bound the selection, while each place has a longer history. Explore’s
+California link lands on 29 January 1847. One day later the same seal reads San Francisco in
+place of Yerba Buena, the day the ordinance appears. The population and land-use clocks hold
+their separate observations. Credits identifies the sources and the approximate anchors.
 
 The fixture's California land-use fields cover 1500, 1840, 1850 and 1900. To render the world
 view, the Sacramento Valley before the gold discovery and the valley in 1900, run
 `WANDER_GROUND_RENDERS=1 npm run e2e:gpu -- e2e/ground.spec.ts --workers=1` from `app/`
-after `npm run fixture`. The test attaches all three views and checks the clock in both walks.
+after `npm run fixture`. The test attaches these views and both sides of the name change,
+then checks the clock in both walks.
 
 ### 3.3 Border steps `fd/borders/s/<sha16>.bin` and previews `fd/borders/p/<sha16>.bin`
 

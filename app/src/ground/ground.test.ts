@@ -3,9 +3,11 @@ import type { WebGLRenderer } from 'three';
 import type { SurfaceStreamer } from '../contract';
 import type { SettlementRelease, ThematicRelease } from '../data/release';
 import type { UploadJob } from '../gpu/uploadQueue';
+import { dayFromIso } from '../story/dates';
 import type { LonLat } from '../story/story';
 import { faceOf, faceSt, lonLatToDir, tileOf } from '../surface/cube';
 import { readFixtureFile, readStageRecord } from '../test/fixture';
+import { californiaNames, californiaVisit } from './california';
 import { fieldIndex, settlementField, type City } from './data';
 import { citySample, localPlaces, mineralSites } from './places';
 import { SettlementField } from './settlement';
@@ -130,13 +132,37 @@ test('seals quote a dated count and the valley account, with no city extended ac
     ] as [number, number][],
   };
   expect(citySample(ancient, -2498)).toBeUndefined();
-  const layers = { settled: true, cities: true, minerals: false, volcanoes: false };
+  const layers = {
+    names: californiaNames(californiaVisit.day),
+    cities: true,
+    minerals: false,
+    volcanoes: false,
+  };
   const labels = localPlaces([-120.9, 38.8], 650, 1847, layers, records, []).map((p) => p.label);
   expect(labels.some((label) => label.startsWith('Cullumah'))).toBe(true);
   expect(labels.join(' ')).not.toContain('San Francisco');
+  expect(labels).toHaveLength(5);
+  // The fixture's coarser surface stops zooming at 1,920 km here.
+  expect(
+    localPlaces([-121.63, 37.7], 1920, 1847, layers, records, []).filter((p) => p.site),
+  ).toHaveLength(5);
+  const cityOnly = localPlaces([-120.9, 38.8], 650, 1847, { ...layers, names: [] }, records, []);
+  expect(cityOnly.some((p) => p.site)).toBe(false);
   expect(
     localPlaces([118, -8.25], 800, 1500, { ...layers, volcanoes: true }, [], []).map(
       (p) => p.label,
     ),
   ).toContain('Tambora · Sunda Volcanic Arc');
+});
+
+test('the Bay town keeps its location across the ordinance, within the dated California selection', () => {
+  const day = dayFromIso('1847-01-30');
+  const bay = (d: number) => californiaNames(d).find((p) => p.id === 'bay');
+  expect(bay(day - 0.1)?.name).toBe('Yerba Buena');
+  expect(bay(day)?.name).toBe('San Francisco');
+  expect(bay(day)?.at).toEqual(bay(day - 1)?.at);
+  expect(californiaNames(dayFromIso('1845-12-31'))).toEqual([]);
+  expect(californiaNames(dayFromIso('1846-01-01'))).toHaveLength(5);
+  expect(californiaNames(dayFromIso('1848-12-31'))).toHaveLength(5);
+  expect(californiaNames(dayFromIso('1849-01-01'))).toEqual([]);
 });
