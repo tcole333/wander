@@ -278,7 +278,7 @@ async function assemble(
     ...(release.borderSteps && release.names ? { names: release.names.glyphs } : {}),
   });
   made.push(() => look.dispose());
-  const ground = hasGround
+  const ground = hasLobby
     ? new GroundLayers(host, renderer.domElement, release, look, streamer, thematic, settlement)
     : null;
   if (ground) made.push(() => ground.dispose());

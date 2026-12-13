@@ -35,6 +35,41 @@ const PEOPLE = ['settled', 'cropland', 'grazing'] as const;
 const sphere = new Sphere(new Vector3(), 1);
 const emptyTiles = [] as const;
 
+function lamplight(look: SurfaceLook): HTMLLabelElement {
+  const key = 'wander.lamplight';
+  const lamp = el('label', 'ground-lamp');
+  const dimmer = el('input');
+  dimmer.type = 'range';
+  dimmer.min = '15';
+  dimmer.max = '100';
+  dimmer.step = '5';
+  dimmer.value = String(Math.round(100 * Number(look.params.lamplight)));
+  try {
+    const saved = Number(localStorage.getItem(key));
+    if (saved >= 15 && saved <= 100) dimmer.valueAsNumber = saved;
+  } catch {
+    // A browser with site data blocked still has the dimmer for this visit.
+  }
+  const level = el('span');
+  level.setAttribute('aria-hidden', 'true');
+  const set = () => {
+    look.params.lamplight = dimmer.valueAsNumber / 100;
+    level.textContent = dimmer.value + '%';
+    dimmer.setAttribute('aria-valuetext', level.textContent);
+  };
+  set();
+  dimmer.addEventListener('input', set);
+  dimmer.addEventListener('change', () => {
+    try {
+      localStorage.setItem(key, dimmer.value);
+    } catch {
+      // The setting lives on the look until the page closes.
+    }
+  });
+  lamp.append('Lamplight', dimmer, level);
+  return lamp;
+}
+
 export class GroundLayers {
   readonly panel = el('details', 'ground-panel');
   readonly #legend = el('p', 'ground-observation');
@@ -80,6 +115,7 @@ export class GroundLayers {
     this.panel.append(el('summary', undefined, 'Layers'));
     const frame = el('div', 'ground-frame wu-brass');
     const sheet = el('div', 'ground-sheet');
+    sheet.append(lamplight(look));
     this.#visitButton.textContent = 'California · 1847';
     const add = (title: string, available: Field[]) => {
       if (!available.length) return;
@@ -117,7 +153,8 @@ export class GroundLayers {
       sheet.append(this.#oil.group);
     }
     this.#names = new LocalNames(root, look);
-    sheet.append(this.#legend, this.#reading, this.#names.list, this.#names.note, this.#nearby);
+    if (this.#controls.size)
+      sheet.append(this.#legend, this.#reading, this.#names.list, this.#names.note, this.#nearby);
     frame.append(sheet);
     this.panel.append(frame);
     root.append(this.panel, this.#tooltip, ...this.#labels);
@@ -236,7 +273,7 @@ export class GroundLayers {
   }
 
   update(frame: FrameContext, view: ViewState, now: number): void {
-    if (!this.#calendar) return;
+    if (!this.#calendar || (!this.#controls.size && !this.#oil)) return;
     if (!this.#loading && now >= this.#nextLoad) this.#loading = this.#load();
     const day = worldClock.state().day;
     const year = this.#calendar.civil(day).year;

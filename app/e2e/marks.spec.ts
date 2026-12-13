@@ -73,6 +73,11 @@ test('fits the marks, ground and routes into the surface program’s texture bud
   expect(report.samplers.count).toBeLessThanOrEqual(SAMPLERS_MAX);
 });
 
+test('softens bright reflections and keeps light on shaded ground', () => {
+  expect(report.dimmer.glareReduction).toBeGreaterThan(0.1);
+  expect(report.dimmer.shadowLift).toBeGreaterThan(0.005);
+});
+
 test('keeps every mark but the focal one under the bloom, at the lamp’s reflection', () => {
   expect(report.light.map(({ pose }) => pose)).toEqual(['world', '3000km']);
   for (const { pose, cluster, ground, marks, focal } of report.light) {

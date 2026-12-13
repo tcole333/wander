@@ -39,6 +39,15 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
   await expect(page.locator('body')).toHaveAttribute('data-lobby', 'gone', { timeout: 90_000 });
   const layers = page.locator('.ground-panel');
   await layers.locator('summary').click();
+  const dimmer = layers.getByRole('slider', { name: 'Lamplight' });
+  await expect(dimmer).toHaveValue('40');
+  await dimmer.press('End');
+  await expect(dimmer).toHaveAttribute('aria-valuetext', '100%');
+  await dimmer.press('Home');
+  await expect(dimmer).toHaveValue('15');
+  await dimmer.press('ArrowRight');
+  await expect(dimmer).toHaveValue('20');
+  await dimmer.fill('40');
   const date = page.locator('.ground-observation');
   const area = page.locator('.ground-reading');
   const seek = async (iso: string, viewKm: number) => {
@@ -172,6 +181,7 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
     await expect(page.locator('body')).toHaveAttribute('data-lobby', 'gone', { timeout: 90_000 });
     await layers.locator('summary').click();
     await expect(visit).toBeHidden();
+    await expect(dimmer).toHaveValue('40');
     await expect(layers.getByLabel('Oil production')).toBeHidden();
     await layers.getByLabel('Settled land').check();
     await expect(date).toHaveText('Land-use estimate · 1500', { timeout: 90_000 });

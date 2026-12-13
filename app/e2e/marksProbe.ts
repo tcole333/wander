@@ -35,6 +35,8 @@ export interface MarksProbe {
   seaNames: { boxesSame: boolean; namesSame: boolean; shelfRows: number };
   covered: { id: string; change: number }[];
   pastLimb: { placed: number; change: number };
+  /** Largest changes in linear light across the same view at full and default lamplight. */
+  dimmer: { glareReduction: number; shadowLift: number };
   light: {
     pose: string;
     /** The cluster's marks placed in view, beside the focal one. */
@@ -150,6 +152,19 @@ async function probe(dataHost: string): Promise<MarksProbe> {
   ].map(([dx, dy], i) => spec(`known-${i}`, [center[0] + (dx ?? 0), center[1] + (dy ?? 0)], i));
   marks.set('probe', known);
   let off = render(false);
+  const dimmer = { glareReduction: 0, shadowLift: 0 };
+  const setting = page.look.params.lamplight!;
+  page.look.params.lamplight = 1;
+  page.look.update(0);
+  const full = render(false);
+  page.look.params.lamplight = setting;
+  page.look.update(0);
+  for (let i = 0; i < full.length; i += 4) {
+    const before = luminance(full, i);
+    const after = luminance(off, i);
+    if (before > 0.5) dimmer.glareReduction = Math.max(dimmer.glareReduction, before - after);
+    if (before < 0.1) dimmer.shadowLift = Math.max(dimmer.shadowLift, after - before);
+  }
   let on = render(true);
   const covered = discs(0.8).map(({ id, indices }) => ({ id, change: change(off, on, indices) }));
 
@@ -345,6 +360,7 @@ async function probe(dataHost: string): Promise<MarksProbe> {
   target.dispose();
 
   const report = {
+    dimmer,
     renderer: rendererName(gl),
     samplers: fragmentSamplers(renderer),
     covered,

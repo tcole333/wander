@@ -78,6 +78,57 @@
   scrollbar-color: var(--brass-lo) transparent;
   scrollbar-width: thin;
 }
+.ground-sheet label.ground-lamp {
+  padding: 0 0 9px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #795d3a66;
+  color: var(--ink-soft);
+  font: small-caps 15px var(--display);
+  letter-spacing: 0.065em;
+}
+.ground-lamp input {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  background: linear-gradient(#644924, #a17e4b) center / 100% 4px no-repeat;
+  cursor: ew-resize;
+}
+.ground-lamp input::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid #c7a266;
+  background: radial-gradient(circle at 35% 27%, #c57766, var(--garnet) 35%, #411820);
+  box-shadow:
+    0 0 0 1px #684521,
+    0 2px 3px #39210d70;
+}
+.ground-lamp input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #c7a266;
+  border-radius: 50%;
+  background: var(--garnet);
+  box-shadow:
+    0 0 0 1px #684521,
+    0 2px 3px #39210d70;
+}
+.ground-lamp span {
+  min-width: 37px;
+  text-align: right;
+  font: 600 14px var(--reading);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  color: var(--garnet);
+}
+.ground-sheet label.ground-lamp:only-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
 .ground-sheet fieldset {
   min-inline-size: 0;
   margin: 0 0 12px;
@@ -274,9 +325,13 @@
 }
 
 @media (max-height: 735px) {
+  .ground-sheet label.ground-lamp {
+    margin-bottom: 4px;
+    padding-bottom: 5px;
+  }
   .ground-panel .ground-sheet {
     padding: 9px 13px;
-    max-height: calc(100dvh - 220px);
+    max-height: calc(100dvh - 204px);
   }
   .ground-sheet fieldset {
     margin-bottom: 6px;

@@ -107,6 +107,7 @@ const SCALAR_UNIFORMS = {
   graticule: 'lookGraticule',
   noise: 'lookNoise',
   polish: 'lookPolish',
+  lamplight: 'lookLamplight',
   coarseRelief: 'lookCoarse',
   debugView: 'lookDebug',
 } as const;
@@ -148,6 +149,8 @@ export function defaultLookParams(): Params {
     // 1): lower dulls the lamp's glare on broad highlands such as Tibet at 3,000-10,000 km, at the
     // cost of a flatter, satin look (the owner's note: the glare was too bright).
     polish: 0.55,
+    // The globe's dimmer. At 1 the metal takes the lamp's full reflection.
+    lamplight: 0.4,
     // The share of the land's relief taken from heights about 24 pixels a texel, from 300 km wide
     // out to the regional scale: magnified ranges keep their main forms, not every small ridge.
     coarseRelief: 0.85,
