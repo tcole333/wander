@@ -16,7 +16,8 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
+    if (m.type() === 'error' || /Trying to use \d+ texture units/.test(m.text()))
+      errors.push(m.text());
   });
   const jpeg = readFileSync(
     new URL('../../pipeline/tests/data/media/quadrants.jpg', import.meta.url),

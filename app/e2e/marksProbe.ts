@@ -2,9 +2,7 @@
 // fixture at ?data=<origin> and checks, in the browser, what the look draws of them. Each check
 // renders the scene as the composer's first pass does, linear and before the bloom, into a float
 // target, once with the marks off and once on:
-// - samplers: the look's program with marks reads at most 13 of the 16 a fragment stage is sure
-//   of (12 and the state names' table), as many as without them, since there the routes' cells
-//   head their index table;
+// - samplers: count active fragment samplers and all units bound by the surface program;
 // - sea names: the atlas with the glyph shelf letters its names exactly as the atlas without;
 // - coverage: every mark placed in view changes the pixels of its disc;
 // - the limb: marks past it change nothing anywhere;
@@ -33,7 +31,7 @@ import { bootWalk } from '../src/walk/boot';
 
 export interface MarksProbe {
   renderer: string;
-  samplers: { count: number; names: string[] };
+  samplers: { count: number; names: string[]; units: number };
   seaNames: { boxesSame: boolean; namesSame: boolean; shelfRows: number };
   covered: { id: string; change: number }[];
   pastLimb: { placed: number; change: number };
@@ -465,7 +463,7 @@ function findMesh(root: Object3D, material: Material): Mesh {
 }
 
 /** The look's program: the active samplers its fragment stage declares, counted by array size. */
-function fragmentSamplers(renderer: WebGLRenderer): { count: number; names: string[] } {
+function fragmentSamplers(renderer: WebGLRenderer): MarksProbe['samplers'] {
   const gl = renderer.getContext() as WebGL2RenderingContext;
   for (const { program } of (renderer.info.programs ?? []) as { program: WebGLProgram }[]) {
     const fragment = (gl.getAttachedShaders(program) ?? []).find(
@@ -480,16 +478,18 @@ function fragmentSamplers(renderer: WebGLRenderer): { count: number; names: stri
     );
     const names: string[] = [];
     let count = 0;
+    let units = 0;
     const active = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number;
     for (let i = 0; i < active; i++) {
       const info = gl.getActiveUniform(program, i);
       if (!info || !SAMPLER_TYPES.has(info.type)) continue;
+      units += info.size;
       const base = info.name.replace(/\[0\]$/, '');
       if (!declared.has(base)) continue;
       names.push(base);
       count += info.size;
     }
-    return { count, names };
+    return { count, names, units };
   }
   throw new Error('no program cuts the marks');
 }

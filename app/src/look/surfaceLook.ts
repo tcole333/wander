@@ -52,7 +52,7 @@ import {
   disposeRouteTextures,
   registerRoutes,
   ROUTE_FRAGMENT_APPLY,
-  routeFragmentPars,
+  ROUTE_FRAGMENT_PARS,
 } from './routeHook';
 import { SeaNameLayer } from './seaNames';
 import {
@@ -210,9 +210,7 @@ export const createSurfaceLook: CreateSurfaceLook = (pools, surface, options = {
     thematic: !!options.thematic,
     settlement: !!options.settlement,
   });
-  // With the marks' table, the routes' cells head their index table, so the look reads as many
-  // samplers as it does without marks.
-  const routes = createRouteUniforms({ cellsInIndices: marks !== null });
+  const routes = createRouteUniforms();
   const uniforms: Uniforms = {
     ...vertex,
     ...look,
@@ -285,7 +283,7 @@ export const createSurfaceLook: CreateSurfaceLook = (pools, surface, options = {
     shader.fragmentShader = replaceAll(shader.fragmentShader, [
       [
         '#include <common>',
-        `#include <common>\n${fragment.pars}\n${climateFragmentPars(marks !== null, !!options.settlement)}\n${steps ? STEPS_FRAGMENT_PARS : ''}\n${names ? namesFragmentPars(marks !== null) : ''}\n${ASH_FRAGMENT_PARS}\n${routeFragmentPars(marks !== null)}`,
+        `#include <common>\n${fragment.pars}\n${climateFragmentPars(marks !== null, !!options.settlement)}\n${steps ? STEPS_FRAGMENT_PARS : ''}\n${names ? namesFragmentPars(marks !== null) : ''}\n${ASH_FRAGMENT_PARS}\n${ROUTE_FRAGMENT_PARS}`,
       ],
       [
         '#include <color_fragment>',
@@ -358,9 +356,7 @@ export const createSurfaceLook: CreateSurfaceLook = (pools, surface, options = {
       account.texture('climate.uploadField', climate.lookClimateField.value);
       account.texture('labels.seaAtlas', seaNames.uniforms.lookSeaAtlas.value);
       account.array('labels.nameGlyphs', seaNames.nameRowsPending);
-      account.texture('routes.segments', routes.lookRouteSegments.value);
-      if (routes.lookRouteCells) account.texture('routes.cells', routes.lookRouteCells.value);
-      account.texture('routes.indices', routes.lookRouteIndices.value);
+      account.texture('routes.geometry', routes.lookRouteGeometry.value);
       account.texture('routes.state', routes.lookRouteState.value);
       marks?.inspectMemory(account);
       names?.inspectMemory(account);

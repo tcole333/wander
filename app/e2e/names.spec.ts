@@ -14,8 +14,8 @@ const RENDERER: Record<string, RegExp> = {
   swiftshader: /SwiftShader/,
   'gpu-chromium': /Metal/,
 };
-/** The look's fragment samplers with the names: the marks' 12 and the names' table. */
-const SAMPLERS_MAX = 13;
+/** The look's fragment samplers with the names: 14 with marks and ground, plus the names’ table. */
+const SAMPLERS_MAX = 15;
 const BLOOM_THRESHOLD = 1.05;
 /**
  * A letter's floor brightens the ground by at least `FLOOR` of its light somewhere near its middle,

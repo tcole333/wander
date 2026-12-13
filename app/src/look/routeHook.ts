@@ -3,20 +3,15 @@
 // so the cut stays crisp at island zoom. Static geometry uploads once; only the tiny time/opacity
 // table changes each frame. No segment count cap drops parts of a route.
 //
-// Where Explore stands, the look's marks add a table of their own (marks/marks.ts), so there
-// the cells head the index table instead of taking a texture, and the look reads no more samplers
-// than it does without them (docs/design/streaming.md 5.8, Fragment samplers).
+// All the static geometry shares one sampler. The other route sampler holds the changing state.
 import {
   Color,
   DataTexture,
   FloatType,
   NearestFilter,
-  RedFormat,
-  RGFormat,
   RGBAFormat,
   Vector3,
   type Material,
-  type PixelFormat,
 } from 'three';
 import { ROUTE_SEA, ROUTE_UNCERTAIN, type RouteData } from '../data/route';
 import { dirOf } from '../story/effects/geo';
@@ -25,6 +20,9 @@ const CELL_DEG = 5;
 export const ROUTE_COLUMNS = 360 / CELL_DEG;
 export const ROUTE_ROWS = 180 / CELL_DEG;
 const TABLE_WIDTH = 1024;
+// Two floats per cell (first reference, count), then four RGBA texels per arc, then one
+// float per reference. A cell's first reference is an absolute float offset in this table.
+export const ROUTE_HEADER = 2 * ROUTE_COLUMNS * ROUTE_ROWS;
 // The line is under 2 CSS pixels. This exceeds its footprint even at the world view's limb;
 // the shader fades at the limb and caps its footprint at half a degree per device pixel.
 const PAD_DEG = 2;
@@ -32,13 +30,7 @@ const DEG = Math.PI / 180;
 
 export interface RouteUniforms {
   lookRouteCount: { value: number };
-  lookRouteSegments: { value: DataTexture };
-  /**
-   * Each cell's first reference and count. Absent where the cells head the index table instead,
-   * two texels a cell, their references counted from the table's start.
-   */
-  lookRouteCells?: { value: DataTexture };
-  lookRouteIndices: { value: DataTexture };
+  lookRouteGeometry: { value: DataTexture };
   /** Two RGBA texels per route: head index/fraction/window/alpha, then fleet xyz/day offset. */
   lookRouteState: { value: DataTexture };
   lookRouteBrass: { value: Color };
@@ -46,35 +38,20 @@ export interface RouteUniforms {
   lookRoutePixelRatio: { value: number };
 }
 
-function texture(
-  data: Float32Array,
-  width: number,
-  height: number,
-  format: PixelFormat,
-): DataTexture {
-  const t = new DataTexture(data, width, height, format, FloatType);
+function texture(data: Float32Array, width: number, height: number): DataTexture {
+  const t = new DataTexture(data, width, height, RGBAFormat, FloatType);
   t.minFilter = t.magFilter = NearestFilter;
   t.generateMipmaps = false;
   t.needsUpdate = true;
   return t;
 }
 
-function table(values: number[], channels: number, format: PixelFormat): DataTexture {
-  const height = Math.max(1, Math.ceil(values.length / channels / TABLE_WIDTH));
-  const data = new Float32Array(TABLE_WIDTH * height * channels);
-  data.set(values);
-  return texture(data, TABLE_WIDTH, height, format);
-}
+const blank = () => texture(new Float32Array(4), 1, 1);
 
-const blank = () => texture(new Float32Array(4), 1, 1, RGBAFormat);
-
-/** The routes' uniforms; with `cellsInIndices`, the cells head the index table (routeFragmentPars). */
-export function createRouteUniforms({ cellsInIndices = false } = {}): RouteUniforms {
+export function createRouteUniforms(): RouteUniforms {
   return {
     lookRouteCount: { value: 0 },
-    lookRouteSegments: { value: blank() },
-    ...(cellsInIndices ? {} : { lookRouteCells: { value: blank() } }),
-    lookRouteIndices: { value: blank() },
+    lookRouteGeometry: { value: blank() },
     lookRouteState: { value: blank() },
     lookRouteBrass: { value: new Color('#c09652') },
     lookRouteEmber: { value: new Color('#e8662c') },
@@ -112,9 +89,7 @@ export function setRouteData(u: RouteUniforms, routes: RouteData[]): void {
   disposeRouteTextures(u);
   u.lookRouteCount.value = 0;
   if (routes.length === 0) {
-    u.lookRouteSegments.value = blank();
-    if (u.lookRouteCells) u.lookRouteCells.value = blank();
-    u.lookRouteIndices.value = blank();
+    u.lookRouteGeometry.value = blank();
     u.lookRouteState.value = blank();
     return;
   }
@@ -146,38 +121,24 @@ export function setRouteData(u: RouteUniforms, routes: RouteData[]): void {
       for (const cell of routeCells(start, end)) cells[cell]!.push(row);
     }
   });
-  const offsets: number[] = [];
-  const indices: number[] = [];
-  for (const cell of cells) {
-    offsets.push(indices.length, cell.length);
-    indices.push(...cell);
-  }
-  u.lookRouteSegments.value = table(segments, 4, RGBAFormat);
-  if (u.lookRouteCells) {
-    u.lookRouteCells.value = texture(
-      new Float32Array(offsets),
-      ROUTE_COLUMNS,
-      ROUTE_ROWS,
-      RGFormat,
-    );
-    u.lookRouteIndices.value = table(indices, 1, RedFormat);
-  } else {
-    const head = offsets.length;
-    const headed = offsets.map((value, i) => (i % 2 === 0 ? value + head : value));
-    u.lookRouteIndices.value = table([...headed, ...indices], 1, RedFormat);
-  }
-  u.lookRouteState.value = texture(
-    new Float32Array(routes.length * 8),
-    2,
-    routes.length,
-    RGBAFormat,
-  );
+  const refs = ROUTE_HEADER + segments.length;
+  const floats = cells.reduce((sum, cell) => sum + cell.length, refs);
+  const height = Math.ceil(floats / (4 * TABLE_WIDTH));
+  const data = new Float32Array(TABLE_WIDTH * height * 4);
+  data.set(segments, ROUTE_HEADER);
+  let cursor = refs;
+  cells.forEach((cell, i) => {
+    data[2 * i] = cursor;
+    data[2 * i + 1] = cell.length;
+    data.set(cell, cursor);
+    cursor += cell.length;
+  });
+  u.lookRouteGeometry.value = texture(data, TABLE_WIDTH, height);
+  u.lookRouteState.value = texture(new Float32Array(routes.length * 8), 2, routes.length);
 }
 
 export function disposeRouteTextures(u: RouteUniforms): void {
-  u.lookRouteSegments.value.dispose();
-  u.lookRouteCells?.value.dispose();
-  u.lookRouteIndices.value.dispose();
+  u.lookRouteGeometry.value.dispose();
   u.lookRouteState.value.dispose();
 }
 
@@ -189,34 +150,20 @@ export function routeUniformsOf(material: Material): RouteUniforms | undefined {
   return registry.get(material);
 }
 
-/** Where the cells head the index table: an entry of it. */
-const ROUTE_INDEX = /* glsl */ `
-float routeIndex(int i) {
-  return texelFetch(lookRouteIndices, ivec2(i % ${TABLE_WIDTH}, i / ${TABLE_WIDTH}), 0).r;
-}
-`;
-
-/** Where the cells head the index table: the cell's first reference and count. */
-const ROUTE_CELL_FROM_INDICES = /* glsl */ `int head = 2 * (cell.y * ${ROUTE_COLUMNS} + cell.x);
-  ivec2 list = ivec2(routeIndex(head), routeIndex(head + 1));`;
-
-/**
- * The routes' declarations and functions; with `cellsInIndices`, the cells are read from the head
- * of the index table (setRouteData), and the look declares no cell table.
- */
-export const routeFragmentPars = (cellsInIndices: boolean) => /* glsl */ `
+export const ROUTE_FRAGMENT_PARS = /* glsl */ `
 uniform int lookRouteCount;
-uniform highp sampler2D lookRouteSegments;${cellsInIndices ? '' : '\nuniform highp sampler2D lookRouteCells;'}
-uniform highp sampler2D lookRouteIndices;
+uniform highp sampler2D lookRouteGeometry;
 uniform highp sampler2D lookRouteState;
 uniform vec3 lookRouteBrass;
 uniform vec3 lookRouteEmber;
 uniform float lookRoutePixelRatio;
 
-vec4 routeSegment(int index) {
-  return texelFetch(lookRouteSegments, ivec2(index % ${TABLE_WIDTH}, index / ${TABLE_WIDTH}), 0);
+vec4 routeTexel(int index) {
+  return texelFetch(lookRouteGeometry, ivec2(index % ${TABLE_WIDTH}, index / ${TABLE_WIDTH}), 0);
 }
-${cellsInIndices ? ROUTE_INDEX : ''}
+vec4 routeSegment(int index) {
+  return routeTexel(${ROUTE_HEADER / 4} + index);
+}
 // Returns only the glow; the brass and its polish belong to the lit surface.
 vec3 lookRoutes(inout LookSurface s) {
   if (lookRouteCount == 0 || lookDebug != 0) return vec3(0.0);
@@ -227,12 +174,14 @@ vec3 lookRoutes(inout LookSurface s) {
   ivec2 cell = ivec2(floor((ll + vec2(180.0, 90.0)) / ${CELL_DEG.toFixed(1)}));
   cell.x = (cell.x + ${ROUTE_COLUMNS}) % ${ROUTE_COLUMNS};
   cell.y = clamp(cell.y, 0, ${ROUTE_ROWS - 1});
-  ${cellsInIndices ? ROUTE_CELL_FROM_INDICES : 'ivec2 list = ivec2(texelFetch(lookRouteCells, cell, 0).rg);'}
+  int slot = cell.y * ${ROUTE_COLUMNS} + cell.x;
+  vec4 pair = routeTexel(slot / 2);
+  ivec2 list = ivec2(slot % 2 == 0 ? pair.xy : pair.zw);
   float ink = 0.0;
   float hot = 0.0;
   for (int j = 0; j < list.y; j++) {
     int ref = list.x + j;
-    int row = int(texelFetch(lookRouteIndices, ivec2(ref % ${TABLE_WIDTH}, ref / ${TABLE_WIDTH}), 0).r);
+    int row = int(routeTexel(ref / 4)[ref % 4]);
     vec4 info = routeSegment(row * 4 + 3);
     vec4 a = routeSegment(row * 4);
     // Most references in a cell lie well outside this pixel. Reject them before the arc math.

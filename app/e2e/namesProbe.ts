@@ -12,7 +12,7 @@
 // - the mask: the floor drawn flat magenta at each letter's middle;
 // - under a mark: a third name with an event mark on its middle keeps its place, its first letter
 //   cut, and under the mark's seal it changes no pixel: the mark lies over it;
-// - samplers: the look's program with the names reads at most 13.
+// - samplers: the look's program with the names and ground reads at most 15.
 // Once it has measured, it stops the walk.
 import { FloatType, Mesh, RGBAFormat, Vector2, Vector3, WebGLRenderTarget } from 'three';
 import type { Camera, Material, Object3D, WebGLRenderer } from 'three';

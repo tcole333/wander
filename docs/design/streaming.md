@@ -2230,15 +2230,14 @@ only a failed start or a worker error ends the worker.
   - **API:** use `compileAsync` where `KHR_parallel_shader_compile` exists. Firefox on macOS lacks it
     [M `e1/results/browser-features-firefox.json`: Firefox 156; the pre-launch rerun checks
     Windows], so there one material compiles per frame.
-- **Fragment samplers:** the surface program may read 13 of the 16 guaranteed with Explore's
-  marks, keeping three spare. It reads 12: the height and shore pools, the sea-name atlas, the
-  climate field, the border array (3.3; none where the release names no steps, which reads 11),
-  four route textures, the environment, three's DFG table and the lamp's shadow. Where Explore
-  stands its marks read their table, and the routes' cells head their index table rather than take
-  a texture of their own, so the program still reads 12 (`e2e/marks.spec.ts` holds them). Adding
-  one needs a check against those counts. The named physical overlays share two more samplers
-  for their pool and indirection table. The dated land-use field adds one. Together with the state
-  names these take the combined program to the WebGL 2 minimum of 16 fragment samplers.
+- **Fragment samplers:** the full surface uses 15. Height and shore, the sea-name atlas,
+  climate, borders, route geometry and state, the environment, three's DFG table and the lamp's
+  shadow take ten. Explore's marks and the state names take one each. The physical overlays
+  share a pool and an indirection table, and dated land use takes one field. The vertex stage
+  also reads the edge table, bringing the program to 16 texture units. `e2e/marks.spec.ts`
+  checks both counts. The static route texture holds a pair of floats per cell (offset and
+  count), four RGBA texels per arc, then a float per arc reference. Only the small state
+  texture changes with time.
 - **Marks:** Explore's marks are part of the surface program (section 2, Event marks), so they add
   no program to compile, and read the height pool the look already samples for each seal's
   anchor; `lookMarksOn` false skips them, and where the release names no event index (and the
