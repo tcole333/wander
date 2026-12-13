@@ -208,7 +208,7 @@ areas, climate data, and the thematic layers.
 - A story is one Markdown file (`stories/<story>/story.md`, beside its datasets, audio and media
   lock): a small data block per beat (date, camera, focal event, layers,
   effects, image, sources) and the beat's prose. One schema validates every story at build time.
-- Claude drafts stories from real sources; the owner edits the voice and approves.
+- Draft stories from real sources. The owner edits the voice and approves.
 - Every beat cites at least one source (title, author or publisher, link). Dates, numbers, and
   quotes come from a cited source. Illustrative visuals do not need sources.
 - Before a story ships, a separate fact-check pass verifies each claim against its cited source.

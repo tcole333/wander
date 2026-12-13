@@ -240,9 +240,8 @@ works without the raw-data folder.
 ## Working here
 
 - Work is tracked in GitHub issues on `tcole333/wander`.
-- Codex agents take tasks here through `AGENTS.md`: Claude writes each brief, prepares the
-  worktree, runs the browser and GPU checks Codex's sandbox cannot, and reviews the branch before
-  its pull request.
+- `AGENTS.md` describes how to take a task, check the work and hand it off. The agent working
+  with the owner can handle design, implementation and visual review through local GPU renders.
 - `scripts/worktree.sh add <path> <branch> [<start>]` makes a worktree ready to test in: npm ci,
   uv sync, links to the main checkout's global bake and the fixture (from the store when it holds
   those inputs). `scripts/worktree.sh remove <path>` deletes the links before removing it.

@@ -6,10 +6,11 @@ commands, hosting, data and writing rules. `docs/PRD.md` says what Wander is and
 
 ## Taking a task
 
-Claude reviews and lands work for the owner. It hands you one task in a brief, on its own branch in
-its own git worktree, naming the issue, the design sections to read and when the task is done.
+Take work directly from the owner or from a brief. Use a dedicated branch and worktree.
+The agent doing the work can design, implement, render, review and refine it directly with the
+owner. Use the PRD and the settled design decisions to guide the work.
 
-- Keep to the brief's scope, and list anything else you notice in your handoff.
+- Keep to the agreed scope, and list anything else you notice in your handoff.
 - Commit on your branch in small conventional commits (`feat(app): ...`, `fix(pipeline): ...`),
   each with its tests passing. Claude pushes, opens the pull request and merges.
 - End with a handoff: what changed and why, the commands you ran and their results, what you could
@@ -17,17 +18,15 @@ its own git worktree, naming the issue, the design sections to read and when the
 
 ## Checks
 
-Your sandbox writes only inside the worktree and can open neither a browser nor a local port, so the
-tests that start a local server fail there. While you work, `npm run check` runs the checks
-scoped to your change; before you hand off, run `npm run lint`, `npm test`, `npm run build`,
-`uv run pytest` and the ruff checks. Outside the worktree your sandbox can read but not write, so
-those commands run without the Mac's heavy-work slots, and `npm run fixture` restores the fixture
-store's build of your inputs when it holds one and builds otherwise, adding nothing to the store.
-Claude runs `npm run gate` before each push, e2e on the Mac's GPU (`npm run e2e:gpu`) included,
-the local-server tests and every render; CI runs SwiftShader e2e. Run e2e only as
-`npm run e2e[:gpu] -- <args>`, which takes the machine-wide e2e lock, never as a bare
-`npx playwright test`. When a task needs a browser measurement, write the script and give the
-command that runs it.
+While you work, `npm run check` runs the checks scoped to your change. Before handoff run
+`npm run lint`, `npm test`, `npm run build`, `uv run pytest` and the ruff checks. Run e2e only
+as `npm run e2e[:gpu] -- <args>` to take the machine-wide lock. CI runs SwiftShader e2e.
+The person or agent pushing runs `npm run gate` on the committed tree first.
+
+For visual work, inspect real browser renders on the Mac's GPU, refine the design and share
+representative views with the owner. Use the local builds for design and the fixture for tests.
+If a sandbox blocks a local server or GPU check, use the environment's permission mechanism.
+If the check remains unavailable, include the command and what still needs verification.
 
 ## Standing rules
 
