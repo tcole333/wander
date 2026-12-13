@@ -13,6 +13,7 @@ import type { Mode } from '../walk/mode';
 import { californiaNames, californiaVisit } from './california';
 import { loadJson, THEMES, type City, type Deposit } from './data';
 import { LocalNames } from './localNames';
+import { OilPanel } from './oilPanel';
 import { localPlaces, mineralSites, type MineralSite } from './places';
 import type { SettlementField } from './settlement';
 import type { ThematicTiles } from './thematic';
@@ -44,6 +45,7 @@ export class GroundLayers {
   readonly #controls = new Map<Field, HTMLInputElement>();
   readonly #abort = new AbortController();
   readonly #names: LocalNames;
+  readonly #oil?: OilPanel;
   readonly #visitButton = button('ground-visit', 'Visit California in 1847', () => {
     if (!this.#visit) return;
     const { view, day, spanDays } = californiaVisit;
@@ -103,12 +105,46 @@ export class GroundLayers {
     add('Physical geography', ground);
     if (release.settlement)
       add('People and land', ['settled', 'cropland', 'grazing', 'cities', 'names']);
+    if (release.oil) {
+      this.#oil = new OilPanel(
+        root,
+        this.panel,
+        look,
+        release.oil,
+        release.dataHost + '/' + release.oil.key,
+        this.#abort.signal,
+      );
+      sheet.append(this.#oil.group);
+    }
     this.#names = new LocalNames(root, look);
     sheet.append(this.#legend, this.#reading, this.#names.list, this.#names.note, this.#nearby);
     frame.append(sheet);
     this.panel.append(frame);
     root.append(this.panel, this.#tooltip, ...this.#labels);
     const { signal } = this.#abort;
+    if (this.#oil) {
+      let down: PointerEvent | undefined;
+      canvas.addEventListener(
+        'pointerdown',
+        (e) => {
+          down = e;
+        },
+        { signal },
+      );
+      canvas.addEventListener(
+        'pointerup',
+        (e) => {
+          if (
+            down?.pointerId === e.pointerId &&
+            e.button === 0 &&
+            Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 4
+          )
+            this.#oil?.pick(this.look.marks?.hit(e.clientX, e.clientY) ?? null);
+          down = undefined;
+        },
+        { signal },
+      );
+    }
     canvas.addEventListener(
       'pointermove',
       (e) => {
@@ -137,7 +173,11 @@ export class GroundLayers {
     this.hide();
   }
 
-  show(visit: Mode['visit']): void {
+  get chrome(): HTMLElement[] {
+    return this.#oil ? [this.panel, this.#oil.panel] : [this.panel];
+  }
+  show(visit: Mode['visit'], seek: Mode['seek']): void {
+    this.#oil?.show(visit, seek);
     this.#visit = visit;
     this.#visitButton.hidden = !visit;
     this.#calendar = visit ? HISTORICAL : GREGORIAN;
@@ -146,6 +186,7 @@ export class GroundLayers {
     this.#lastRead = -Infinity;
   }
   hide(): void {
+    this.#oil?.hide();
     this.#calendar = null;
     this.#visit = undefined;
     this.#names.set([]);
@@ -199,6 +240,7 @@ export class GroundLayers {
     if (!this.#loading && now >= this.#nextLoad) this.#loading = this.#load();
     const day = worldClock.state().day;
     const year = this.#calendar.civil(day).year;
+    this.#oil?.update(year);
     const names = this.enabled('names') && view.viewKm <= 2200 ? californiaNames(day) : [];
     const at: LonLat = [view.lon, view.lat];
     const mask = (keys: readonly Field[]) =>
@@ -274,7 +316,7 @@ export class GroundLayers {
     }
     const { x, y } = pointer;
     const hit = this.look.marks?.hit(x, y) ?? this.#names.hit(x, y);
-    let label = hit ? this.#places.get(hit) : undefined;
+    let label = hit ? (this.#places.get(hit) ?? this.#oil?.title(hit)) : undefined;
     if (!hit) {
       this.#dir
         .set((2 * x) / frame.viewport.width - 1, 1 - (2 * y) / frame.viewport.height, 0.5)
@@ -307,6 +349,7 @@ export class GroundLayers {
   placeNames(frame: FrameContext, km: number): void {
     if (!this.#calendar) return;
     this.#names.place(frame.viewport.width, frame.viewport.height, this.panel.open);
+    this.#oil?.place(frame.viewport.width, frame.viewport.height);
     this.#rangeLabels(frame, km);
   }
 
@@ -333,8 +376,8 @@ export class GroundLayers {
         const x = (0.5 + p.x / 2) * frame.viewport.width,
           y = (0.5 - p.y / 2) * frame.viewport.height;
         if (this.panel.open && x > frame.viewport.width - 439) continue;
-        if (this.#names.intersects({ left: x - 75, right: x + 75, top: y - 12, bottom: y + 12 }))
-          continue;
+        const box = { left: x - 75, right: x + 75, top: y - 12, bottom: y + 12 };
+        if (this.#names.intersects(box) || this.#oil?.intersects(box)) continue;
         if (positions.some((prev) => Math.abs(prev.x - x) < 150 && Math.abs(prev.y - y) < 36))
           continue;
         const label = this.#labels[used++]!;
@@ -351,6 +394,7 @@ export class GroundLayers {
   dispose(): void {
     this.#abort.abort();
     this.hide();
+    this.#oil?.panel.remove();
     this.panel.remove();
     this.#tooltip.remove();
     for (const label of this.#labels) label.remove();

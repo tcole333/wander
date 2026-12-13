@@ -4,11 +4,14 @@ import type { PlacedMark } from '../marks/marks';
 import { button, el } from '../story/ui/dom';
 import type { GroundPlace, LocalName } from './places';
 
-interface Entry {
-  site: LocalName;
+export interface MapLabel {
   label: HTMLElement;
-  choice: HTMLButtonElement;
   box?: Box;
+}
+
+interface Entry extends MapLabel {
+  site: LocalName;
+  choice: HTMLButtonElement;
 }
 
 // In a cluster, a name can still sit alongside its seal with its top or bottom
@@ -99,45 +102,58 @@ export class LocalNames {
 
   place(width: number, height: number, open: boolean): void {
     if (!this.#entries.size) return;
-    const marks = this.look.marks?.placed() ?? [];
-    const obstacles: Box[] = marks.map(({ x, y, rPx: r }) => ({
-      left: x - r,
-      top: y - r,
-      right: x + r,
-      bottom: y + r,
-    }));
-    const placed: Box[] = [];
-    // Keep the ruler, page mark and the right-hand panels clear.
-    obstacles.push({ left: 0, top: 0, right: 340, bottom: 118 });
-    obstacles.push({ left: width - 370, top: 0, right: width, bottom: open ? height : 390 });
-    obstacles.push({ left: width - 370, top: height - 240, right: width, bottom: height });
-    for (const [id, entry] of this.#entries) {
-      const { label } = entry;
-      const mark = marks.find((p) => p.id === id);
-      const size = { width: label.offsetWidth, height: label.offsetHeight };
-      const box =
-        mark && mark.alpha > 0.3
-          ? nameBoxes(mark, size).find(
-              (b) =>
-                b.left > 12 &&
-                b.right < width - 12 &&
-                b.top > 14 &&
-                b.bottom < height - 132 &&
-                !obstacles.some((o) => overlaps(b, o)) &&
-                !placed.some((o) => overlaps(b, o)),
-            )
-          : undefined;
-      entry.box = box;
+    for (const [id, { label }] of this.#entries)
       label.classList.toggle('is-selected', open && this.#selected === id);
-      label.style.visibility = box ? 'visible' : 'hidden';
-      if (!box) continue;
-      placed.push(box);
-      label.style.transform =
-        'translate(' + Math.round(box.left) + 'px,' + Math.round(box.top) + 'px)';
-    }
-    this.look.names?.avoid(
-      'ground',
-      placed.map(({ left: x0, top: y0, right: x1, bottom: y1 }) => ({ x0, y0, x1, y1 })),
-    );
+    placeLabels(this.look, 'ground', this.#entries, width, height, open);
   }
+}
+
+/** Labels follow the final seal positions, including where several have fanned apart. */
+export function placeLabels(
+  look: SurfaceLook,
+  source: string,
+  entries: ReadonlyMap<string, MapLabel>,
+  width: number,
+  height: number,
+  open: boolean,
+  limit = Infinity,
+): void {
+  const marks = look.marks?.placed() ?? [];
+  const obstacles: Box[] = marks.map(({ x, y, rPx: r }) => ({
+    left: x - r,
+    top: y - r,
+    right: x + r,
+    bottom: y + r,
+  }));
+  const placed: Box[] = [];
+  // Keep the ruler, page mark and the right-hand panels clear.
+  obstacles.push({ left: 0, top: 0, right: 340, bottom: 118 });
+  obstacles.push({ left: width - 370, top: 0, right: width, bottom: open ? height : 390 });
+  obstacles.push({ left: width - 370, top: height - 240, right: width, bottom: height });
+  for (const [id, entry] of entries) {
+    const { label } = entry;
+    const mark = marks.find((p) => p.id === id);
+    const box =
+      mark && mark.alpha > 0.3 && placed.length < limit
+        ? nameBoxes(mark, { width: label.offsetWidth, height: label.offsetHeight }).find(
+            (b) =>
+              b.left > 12 &&
+              b.right < width - 12 &&
+              b.top > 14 &&
+              b.bottom < height - 132 &&
+              !obstacles.some((o) => overlaps(b, o)) &&
+              !placed.some((o) => overlaps(b, o)),
+          )
+        : undefined;
+    entry.box = box;
+    label.style.visibility = box ? 'visible' : 'hidden';
+    if (!box) continue;
+    placed.push(box);
+    label.style.transform =
+      'translate(' + Math.round(box.left) + 'px,' + Math.round(box.top) + 'px)';
+  }
+  look.names?.avoid(
+    source,
+    placed.map(({ left: x0, top: y0, right: x1, bottom: y1 }) => ({ x0, y0, x1, y1 })),
+  );
 }

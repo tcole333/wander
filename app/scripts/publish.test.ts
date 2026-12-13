@@ -117,6 +117,8 @@ describe('releaseSections', () => {
       [...fields.keys, fields.cities].sort(),
     );
     expect(objects).toContain(released.minerals);
+    expect(objects).toContain(released.oil!.key);
+    expect(probes).toContain(released.oil!.key);
     expect(probes).toContain(fields.keys[fields.years.indexOf(1840)]);
   });
   test('names the event files once and verifies their sizes without publishing the source TSV', () => {

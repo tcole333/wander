@@ -133,6 +133,12 @@ export interface SettlementRelease {
   cities: string;
 }
 
+export interface OilRelease {
+  key: string;
+  first: number;
+  last: number;
+}
+
 /** The part of release.json built so far: every stage adds its section. */
 export interface Release {
   id: string;
@@ -142,6 +148,7 @@ export interface Release {
   thematic?: ThematicRelease;
   minerals?: string;
   settlement?: SettlementRelease;
+  oil?: OilRelease;
   /** Present once the build has run the modera stage. */
   modera?: ModeraRelease;
   /** Present once the build has baked the border steps (not the region profile). */

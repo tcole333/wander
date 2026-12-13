@@ -351,6 +351,7 @@ export function startExplore({
   };
 
   return {
+    seek: (day) => time.seek(day),
     visit(view, day, spanDays) {
       if (left) return;
       if (!dived) land();

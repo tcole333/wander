@@ -109,6 +109,7 @@ export function releaseKeys(release: Release): { copy: string; data: string[] } 
     ['index.bin', 'meta.json'].map((file) => `ov/${name}/${layer.ver}/${file}`),
   );
   if (release.minerals) geography.push(release.minerals);
+  if (release.oil) geography.push(release.oil.key);
   if (release.settlement) {
     const { years, keys, cities } = release.settlement;
     const index = years.findLastIndex((year) => year <= 1847);

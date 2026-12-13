@@ -265,7 +265,7 @@ async function assemble(
     ? new SettlementField(release.settlement, release.dataHost)
     : null;
   if (settlement) made.push(() => settlement.dispose());
-  const hasGround = Boolean(thematic || settlement || release.minerals);
+  const hasGround = Boolean(thematic || settlement || release.minerals || release.oil);
   const look = createSurfaceLook(streamer.pools, release.surface, {
     ...(hasGround
       ? { marks: { ...MARK_GLYPHS, ...GROUND_GLYPHS } }
@@ -392,7 +392,7 @@ async function assemble(
       next = startExplore({
         root: host,
         canvas: renderer.domElement,
-        chrome: [...(chrome?.parts ?? []), ...(ground ? [ground.panel] : [])],
+        chrome: [...(chrome?.parts ?? []), ...(ground?.chrome ?? [])],
         control,
         sound,
         arrive,
@@ -424,7 +424,7 @@ async function assemble(
       story = started.parts;
     }
     mode = next;
-    ground?.show(next.visit);
+    ground?.show(next.visit, next.seek);
     sound.start(arrive === 'fly');
     measureLens();
     return next;

@@ -265,6 +265,7 @@ export function localRelease(stages: string, dataHost: string, lock = OPENINGS_L
     thematic: optional<Release['thematic']>('thematic'),
     minerals: optional<{ key: string }>('minerals')?.key,
     settlement: optional<Release['settlement']>('settlement'),
+    oil: optional<Release['oil']>('oil'),
     modera: optional<ModeraRelease>('modera'),
     borderSteps: borders?.steps,
     names: namesRelease(optional<NamesRecord>('names'), borders?.steps, stages),

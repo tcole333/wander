@@ -105,6 +105,8 @@ export function releaseSections(release: Release, root: string): Section[] {
       objects: [...new Set([...keys, cities])].map((key) => localObject(root, key)),
     });
   }
+  if (release.oil)
+    sections.push({ prefix: 'fd/oil/', objects: [localObject(root, release.oil.key)] });
   if (release.modera) sections.push(moderaSection(release.modera, root));
   if (release.borderSteps) {
     sections.push(...borderStepsSections(release.borderSteps, root));

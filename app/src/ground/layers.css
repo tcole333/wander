@@ -110,7 +110,7 @@
 .ground-sheet label:hover {
   color: var(--garnet);
 }
-.ground-sheet input {
+.ground-sheet input[type='checkbox'] {
   appearance: none;
   flex: none;
   width: 14px;
@@ -124,10 +124,10 @@
   margin: 0;
   border-radius: 2px;
 }
-.ground-sheet input:checked {
+.ground-sheet input[type='checkbox']:checked {
   background: linear-gradient(#571c25, var(--garnet));
 }
-.ground-sheet input:checked::after {
+.ground-sheet input[type='checkbox']:checked::after {
   content: '';
   display: block;
   width: 4px;
@@ -271,4 +271,21 @@
   text-shadow:
     0 1px 3px #21160e,
     0 -1px 2px #332311;
+}
+
+@media (max-height: 735px) {
+  .ground-panel .ground-sheet {
+    padding: 9px 13px;
+    max-height: calc(100dvh - 220px);
+  }
+  .ground-sheet fieldset {
+    margin-bottom: 6px;
+    padding-bottom: 5px;
+  }
+  .ground-sheet legend {
+    padding-bottom: 2px;
+  }
+  .ground-sheet label {
+    min-height: 20px;
+  }
 }

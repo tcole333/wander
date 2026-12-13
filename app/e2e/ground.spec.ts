@@ -1,6 +1,6 @@
-// Visitor views for the two foundations. Run in app/ with
+// Visitor views for the ground, settlement and oil. Run in app/ with
 // npm run e2e:gpu -- e2e/ground.spec.ts --workers=1
-// Set WANDER_GROUND_RENDERS=1 to attach California views from the production entry.
+// Set WANDER_GROUND_RENDERS=1 to attach dated views from the production entry.
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { dayFromIso } from '../src/story/dates';
@@ -120,6 +120,49 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
   for (const key of ['Settled land', 'Cropland', 'Grazing land'])
     await layers.getByLabel(key).uncheck();
   await expect(date).toBeEmpty();
+  await layers.getByLabel('Petroleum assessment provinces').uncheck();
+  await layers.getByLabel('Mineral deposits').uncheck();
+  const oil = page.locator('.ground-oil');
+  const amount = oil.locator('.oil-amount');
+  const slider = oil.getByRole('slider', { name: 'Year of oil production' });
+  const drops = page.locator('.oil-label');
+  await expect(oil).toBeHidden();
+  await layers.getByRole('button', { name: 'Visit the Persian Gulf in 1973' }).click();
+  await expect(amount).toHaveText('293,000,000 t', { timeout: 60_000 });
+  await page.waitForFunction(
+    () => !window.__worldTime?.moving() && window.__wanderView?.ready(),
+    null,
+    { timeout: 90_000 },
+  );
+  await expect(drops.filter({ hasText: 'Iran' })).toBeVisible();
+  await render('Oil by country in 1973');
+  await slider.fill('1952');
+  await expect.poll(day).toBe(dayFromIso('1952-07-01'));
+  await expect(amount).toHaveText('1,379,781 t');
+  await slider.press('ArrowLeft');
+  await expect(amount).toHaveText('17,400,000 t');
+  await oil.getByRole('button', { name: 'Visit the North Sea in 1971' }).click();
+  await expect(amount).toHaveText('357,000 Sm³', { timeout: 60_000 });
+  await page.waitForFunction(
+    () => !window.__worldTime?.moving() && window.__wanderView?.ready(),
+    null,
+    { timeout: 90_000 },
+  );
+  await expect(drops).toHaveCount(1);
+  await expect(drops).toContainText('Ekofisk');
+  await render('Ekofisk in 1971');
+  await page.evaluate((day) => window.__worldTime!.seek(day), dayFromIso('1970-07-01'));
+  await expect(amount).toHaveText('No figure');
+  await expect(drops).toHaveCount(0);
+  await oil.getByRole('combobox').selectOption('countries/NOR');
+  await expect(amount).toHaveText('0 t');
+  await slider.fill('1971');
+  await expect(amount).toHaveText('293,000 t');
+  await oil.getByRole('button', { name: 'Close oil production' }).click();
+  await expect(drops).toHaveCount(0);
+  await expect(oil).toBeHidden();
+  await layers.locator('summary').click();
+  await expect(layers.getByLabel('Oil production')).not.toBeChecked();
   await layers.locator('summary').click();
   for (const story of ['tambora', 'magellan']) {
     await page.locator('.wu-chrome .wu-mark').click();
@@ -129,6 +172,7 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
     await expect(page.locator('body')).toHaveAttribute('data-lobby', 'gone', { timeout: 90_000 });
     await layers.locator('summary').click();
     await expect(visit).toBeHidden();
+    await expect(layers.getByLabel('Oil production')).toBeHidden();
     await layers.getByLabel('Settled land').check();
     await expect(date).toHaveText('Land-use estimate · 1500', { timeout: 90_000 });
     await layers.locator('summary').click();

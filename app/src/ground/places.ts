@@ -6,6 +6,7 @@ import type { LonLat } from '../story/story';
 import type { City, Deposit } from './data';
 
 export const GROUND_GLYPHS: GlyphSet = {
+  oil: 'M32 6 C27 18 14 28 14 39 A18 18 0 0 0 50 39 C50 28 37 18 32 6 Z M22 35 Q21 47 33 51 Q16 50 22 35 Z',
   city: 'M9 48 V30 L19 21 L29 30 V48 Z M32 48 V23 L43 13 L55 23 V48 Z',
   deposit: 'M11 29 L22 15 H41 L53 29 L32 52 Z M22 20 L17 27 H27 Z M36 31 H27 L32 43 Z',
   cone: 'M7 47 L26 18 L32 23 L38 18 L57 47 Z M23 35 H41 L37 27 L32 31 L27 27 Z',
