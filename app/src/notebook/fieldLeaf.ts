@@ -2,7 +2,7 @@ import { oilAmount, output, type OilSeries } from '../ground/oil';
 import type { ShelfReader } from '../ground/shelf';
 import { yearLabel } from '../story/dates';
 import { el } from '../story/ui/dom';
-import { copies, readerTabs } from './shelfPage';
+import { readerTabs, showPrint } from './shelfPage';
 import './fieldLeaf.css';
 
 export interface FieldReading {
@@ -28,7 +28,7 @@ const stages = [
 // the visitor moves beyond these four bars or turns to a different copy.
 export class FieldLeaf {
   readonly element = el('div', 'fn-field');
-  readonly #print = el('img', 'fn-art');
+  readonly #print = el('div', 'fn-art ns-print');
   readonly #question = el('div', 'fn-hand');
   readonly #plate = el('div', 'fn-plate');
   readonly #caption = el('div', 'fn-result');
@@ -43,7 +43,6 @@ export class FieldLeaf {
     choose: (reader: ShelfReader) => void,
     title: HTMLElement,
   ) {
-    this.#print.alt = '';
     const chart = el('div', 'fn-years');
     this.#slider.type = 'range';
     this.#slider.min = '1971';
@@ -72,7 +71,7 @@ export class FieldLeaf {
     if (this.#reader !== reader) {
       this.#reader = reader;
       this.element.dataset.reader = reader;
-      this.#print.src = copies[reader].art;
+      showPrint(this.#print, reader);
       this.#question.textContent = questions[reader];
       for (const tab of this.element.querySelectorAll<HTMLButtonElement>('[data-book]')) {
         tab.setAttribute('aria-pressed', String(tab.dataset.book === reader));

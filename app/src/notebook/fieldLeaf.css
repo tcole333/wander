@@ -34,7 +34,6 @@
     }
   }
   .fn-art {
-    object-fit: contain;
     mix-blend-mode: multiply;
     height: clamp(40px, 8.1vh, 78px);
   }

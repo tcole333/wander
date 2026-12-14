@@ -9,6 +9,7 @@ import {
   type ShelfState,
 } from '../ground/shelf';
 import { button, el, svg } from '../story/ui/dom';
+import { illustration } from './illustration';
 import { makePaper } from './paper';
 import energy from './shelfArt/energy.svg';
 import geography from './shelfArt/geography.svg';
@@ -25,7 +26,7 @@ export interface ShelfActions {
   close(): void;
 }
 
-export const copies = {
+const copies = {
   energy: {
     title: 'Energy and Power',
     label: 'Energy',
@@ -48,6 +49,25 @@ export const copies = {
     question: 'How far down do the legs go?\nWhen does it make sense to float?',
   },
 };
+
+/** Keep the Contents sketch while the engraving loads. A late print can only
+ * replace its own sketch, even after a quick turn to another reader. */
+export function showPrint(frame: HTMLElement, reader: ShelfReader) {
+  const sketch = illustration('ekofisk');
+  frame.replaceChildren(sketch);
+  const print = el('img');
+  print.alt = '';
+  const { art } = copies[reader];
+  print.addEventListener('load', () => sketch.replaceWith(print), { once: true });
+  print.addEventListener(
+    'error',
+    () => {
+      if (sketch.isConnected) print.src = art;
+    },
+    { once: true },
+  );
+  print.src = art;
+}
 
 export function readerTabs(choose: (reader: ShelfReader) => void) {
   const nav = el('nav');
@@ -346,7 +366,7 @@ export class ShelfPage {
   readonly #actions: ShelfActions;
   readonly #renderer?: WebGLRenderer;
   readonly #title = el('div', 'ns-title');
-  readonly #print = el('img', 'ns-print');
+  readonly #print = el('div', 'ns-print');
   readonly #question = el('span');
   readonly #plate = el('div', 'ns-plate');
   readonly #stamp = el('span', 'ns-stamp');
@@ -382,7 +402,6 @@ export class ShelfPage {
       field('Statfjord', 1979),
       ', supplies nearly a third of that year’s oil.',
     );
-    this.#print.alt = '';
     const note = el('div', 'ns-note');
     const arrow = svg('svg', { viewBox: '0 0 51 54', 'aria-hidden': 'true' });
     arrow.append(svg('path', { d: 'M2 4 Q43 10 27 50L21 34M27 50L41 40' }));
@@ -416,7 +435,7 @@ export class ShelfPage {
         tab.setAttribute('aria-pressed', String(tab.dataset.book === reader));
       }
       this.#title.textContent = copies[reader].title;
-      this.#print.src = copies[reader].art;
+      showPrint(this.#print, reader);
       const heading = el('div', 'ns-heading');
       const label = el(
         'span',

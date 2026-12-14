@@ -1,3 +1,10 @@
+.ns-print > :is(img, svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 /* A single typeset leaf. Everything inside scales with the 694 × 840 cover. */
 .ns-page {
   --book-width: min(43vw, 650px, (100dvh - 146px) * 0.826);
