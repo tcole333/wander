@@ -14,3 +14,4 @@ review.
 | [2026-12-13-miniatures](2026-12-13-miniatures/README.md) | Oil tanker, steam locomotive, lighthouse and pumpjack for close inspection | Transparent studies with an offline scale comparison |
 | [2026-12-13-miniatures · II](2026-12-13-miniatures/plate-ii.md) | Printing press, waterwheel, merchant caravan and mine headframe | Transparent studies with an offline scale comparison |
 | [2026-12-13-miniatures · III](2026-12-13-miniatures/plate-iii.md) | City gate, drum seismograph, sealed treaty and Galápagos giant tortoise | Transparent studies with an offline scale comparison |
+| [2026-12-13-miniatures · IV](2026-12-13-miniatures/plate-iv.md) | Pocket compass, erupting volcano, covered wagon and CHamoru sakman | Transparent studies with an offline scale comparison |

@@ -1,6 +1,6 @@
 # Miniature studies · Plate I
 
-[Compare the four PNGs](studies.html) · [Generation prompts](prompts.md) · [Plate II](plate-ii.md) · [Plate III](plate-iii.md)
+[Compare the four PNGs](studies.html) · [Generation prompts](prompts.md) · [Plate II](plate-ii.md) · [Plate III](plate-iii.md) · [Plate IV](plate-iv.md)
 
 One selected object, seen from a fixed angle. Each 1254 × 1254 transparent PNG can sit beside
 a story or guide a model maker. The light comes from the upper left. The moving globe would

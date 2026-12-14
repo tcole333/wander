@@ -1,6 +1,6 @@
 # Miniature studies · Plate III
 
-[Compare the four PNGs](plate-iii.html) · [Prompts and references](prompts-iii.md) · [Plate I](README.md) · [Plate II](plate-ii.md)
+[Compare the four PNGs](plate-iii.html) · [Prompts and references](prompts-iii.md) · [Plate I](README.md) · [Plate II](plate-ii.md) · [Plate IV](plate-iv.md)
 
 Three subjects for recurring events and one for a single stop on a voyage. Each master
 is a fixed-view 1254 × 1254 transparent PNG, lit from high left.
