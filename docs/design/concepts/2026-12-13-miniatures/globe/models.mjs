@@ -1,4 +1,5 @@
 import { saltInlay, siteLeader } from 'virtual:encounters';
+import { growingPlace } from 'virtual:growth';
 import { castStudy } from 'virtual:casts';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -573,13 +574,19 @@ export function study({ renderer, museum, look }) {
   const anchor = new T.Group();
   museum.globeMount.add(anchor);
   const kind = new URLSearchParams(location.search).get('study') || 'lamp';
-  // Use the globe's water-level setting for the canoe. Otherwise the hull
+  // Use the globe's water-level setting for the canoe and port. Otherwise the hull
   // follows the relief of the seabed, which slopes steeply off Guam.
-  if (kind === 'sakman') look.params.bathymetry = false;
+  if (kind === 'sakman' || kind === 'harbor') look.params.bathymetry = false;
   const designs = { lamp: lantern, wheel: waterwheel };
-  const model = batch(
-    designs[kind] ? designs[kind]() : castStudy(kind, { workshop, metal, oakGrain, stipple }),
-  );
+  const changing =
+    kind === 'harbor' || kind === 'town'
+      ? growingPlace(kind, { workshop, metal, oakGrain, stipple }, batch)
+      : null;
+  const model =
+    changing?.model ??
+    batch(
+      designs[kind] ? designs[kind]() : castStudy(kind, { workshop, metal, oakGrain, stipple }),
+    );
   const bounds = new T.Box3().setFromObject(model);
   // Supports use the same local frame as the model. Sample across the wheelbase,
   // the waterline, the two runners or the length of the train of camels.
@@ -611,6 +618,7 @@ export function study({ renderer, museum, look }) {
       [0.65, 0],
     ],
   };
+  if (changing) supports[kind] = changing.supports;
   supports.salt = supports.caravan;
   const sill = '1.-smoothstep(.01,.075,length(max(abs(q.xz)-vec2(.624,.452),vec2(0.))))';
   const contacts = {
@@ -626,7 +634,7 @@ export function study({ renderer, museum, look }) {
     caravan:
       '(1.-smoothstep(.008,.1,abs(q.z)))*(1.-smoothstep(.1,.24,min(abs(q.x+.51),min(abs(q.x-.03),abs(q.x-.59)))))',
   };
-  const contact = contacts[kind === 'salt' ? 'caravan' : kind];
+  const contact = changing ? '0.' : contacts[kind === 'salt' ? 'caravan' : kind];
   anchor.add(model);
   window.__exportCast = () => exportCast(model);
   const proxy = new T.Scene(),
@@ -748,7 +756,8 @@ export function study({ renderer, museum, look }) {
     if (!anchor.visible) return;
     anchor.updateWorldMatrix(true, true);
     const local = anchor.worldToLocal(lamp.getWorldPosition(v())).normalize();
-    if (previous.distanceTo(local) > 0.0001) {
+    const updated = changing?.tick(cast, status);
+    if (updated || previous.distanceTo(local) > 0.0001) {
       previous.copy(local);
       lampView.position.copy(local).multiplyScalar(3);
       lampView.up.set(0, 0, -1);
@@ -773,14 +782,17 @@ export function study({ renderer, museum, look }) {
     status.tip = screen(0, bounds.max.y, 0);
     window.__studyBounds = () => {
       const box = new T.Box2();
-      for (const { geometry } of model.children) {
-        const p = geometry.attributes.position;
+      model.traverseVisible((node) => {
+        if (!node.geometry) return;
+        const p = node.geometry.attributes.position;
         for (let i = 0; i < p.count; i += 12) {
-          const [x, y] = screen(p.getX(i), p.getY(i), p.getZ(i));
+          const xyz = v().fromBufferAttribute(p, i).applyMatrix4(node.matrixWorld).project(camera);
+          const x = ((xyz.x + 1) * innerWidth) / 2,
+            y = ((1 - xyz.y) * innerHeight) / 2;
           box.expandByPoint(new T.Vector2(x, y));
         }
-      }
-      return [box.min.x, box.min.y, box.max.x, box.max.y];
+      });
+      return [box.min.x, box.min.y, box.max.x, box.max.y].map(Math.round);
     };
     status.light = local.toArray().map((x) => Number(x.toFixed(2)));
   };

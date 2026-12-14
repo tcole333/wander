@@ -10,7 +10,7 @@ const pi = Math.PI,
 const V = (...p) => new T.Vector3(...p);
 const sides = [-1, 1];
 const up = V(0, 1, 0);
-function bench({ workshop, metal, oakGrain, stipple }) {
+export function bench({ workshop, metal, oakGrain, stipple }) {
   const tools = workshop();
   const { mesh, brass, bronze, iron, dark } = tools;
   const texture = oakGrain();
