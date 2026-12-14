@@ -48,6 +48,7 @@ import {
 } from './brass';
 import { button, el, onPress, svg } from './dom';
 import { beatSpan, mixSpans, platePrecision, spreadPips, type Span } from './format';
+import { createRulerCue } from './rulerCue';
 import {
   along,
   anchored,
@@ -145,6 +146,7 @@ export class CraftRuler {
   readonly #gears: { element: SVGSVGElement; turn: number; side: -1 | 1; big: boolean }[] = [];
   readonly #studs: HTMLButtonElement[];
   readonly #dots: HTMLButtonElement[];
+  readonly #cue: ReturnType<typeof createRulerCue>;
   readonly #playhead = el('div', 'rc-playhead');
   readonly #plate = el('div', 'rc-plate');
   readonly #plateLines: SVGTextElement[][];
@@ -327,6 +329,8 @@ export class CraftRuler {
       this.#count,
       this.#status,
     );
+    this.#cue = createRulerCue(story, walk, this.#dots, this.#play);
+    if (this.#cue) this.element.append(this.#cue.element);
     this.#scrubOn(this.#hit, 'band');
     this.#scrubOn(this.#plate, 'plate');
     this.#scrubOn(this.#tierHit, 'tier');
@@ -363,6 +367,7 @@ export class CraftRuler {
       this.#placed = placed;
       this.#place(state.day, platePrecision(state));
     }
+    this.#cue?.update(state);
     this.#showPlay(state);
     this.#showAway(state);
     this.#turn(state.day);
