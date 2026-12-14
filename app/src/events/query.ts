@@ -18,6 +18,8 @@ export interface EventQuery {
   focalQids?: number[];
   /** First choice within the ordinary budget when it can stand apart from the pin. */
   invitedQid?: number;
+  /** At world scale one ordinary place can go first to a hand-picked subject. */
+  curatedQids?: readonly number[];
 }
 export interface Fade {
   phase: 'in' | 'steady' | 'out';
@@ -139,6 +141,7 @@ function representatives(
   focal: Candidate[],
   classes: readonly string[],
   cellPx: number,
+  curatedQids?: readonly number[],
 ) {
   const subject = (c: Candidate) => {
     const id = c.page.cls[c.i]!;
@@ -148,16 +151,22 @@ function representatives(
   const anchors = [...focal];
   const seen = new Set(anchors.map(subject));
   const first = new Set<Candidate>();
-  for (const distinct of [true, false]) {
+  // A single editorial choice, in score order, with the same subject and spacing
+  // rules as the other leads. The rest of the field competes on its own merits.
+  const curated = curatedQids?.length ? new Set(curatedQids) : null;
+  for (const pass of ['editorial', 'distinct', 'repeat']) {
+    if (pass === 'editorial' && !curated) continue;
     for (const c of candidates) {
       if (first.size === tunables.eventWorld.markers) return first;
+      if (pass === 'editorial' && !curated?.has(c.page.qid[c.i]!)) continue;
       // At the limb a mark fades away (marks.ts, limbFade). Keep it as a
       // fallback, after the subjects that face the visitor fully.
-      if (c.focal || c.facing < 0.35 || (distinct && seen.has(subject(c)))) continue;
+      if (c.focal || c.facing < 0.35 || (pass !== 'repeat' && seen.has(subject(c)))) continue;
       if (anchors.some((a) => (a.x - c.x) ** 2 + (a.y - c.y) ** 2 < cellPx ** 2)) continue;
       first.add(c);
       anchors.push(c);
       seen.add(subject(c));
+      if (pass === 'editorial') break;
     }
   }
   return first;
@@ -172,7 +181,11 @@ function budget(
   limit: number,
   incumbent: Set<number>,
   cellPx: number,
-  marks?: { classes: readonly string[]; visibleParents: (c: Candidate) => number[] },
+  marks?: {
+    classes: readonly string[];
+    visibleParents: (c: Candidate) => number[];
+    curatedQids?: readonly number[];
+  },
 ): Candidate[] {
   candidates.sort(
     (a, b) =>
@@ -188,7 +201,7 @@ function budget(
   const parents = new Set(marks && focal.flatMap(marks.visibleParents));
   let room = limit - parents.size;
   if (marks && candidates.length - focal.length > room) {
-    const first = representatives(candidates, focal, marks.classes, cellPx);
+    const first = representatives(candidates, focal, marks.classes, cellPx, marks.curatedQids);
     candidates = [...first, ...candidates.filter((c) => !first.has(c))];
   }
   // A clue earns one ordinary place, never an extra mark. Its name and seal
@@ -335,6 +348,7 @@ export class EventQueryEngine {
     }
     const chosen = budget(eligible, limit, this.#markers.incumbents(), query.cellPx, {
       classes: this.index.classes,
+      curatedQids: limit === tunables.eventWorld.markers ? query.curatedQids : undefined,
       visibleParents: (c) =>
         ancestors(c)
           .map((p) => p.page.row[p.i]!)

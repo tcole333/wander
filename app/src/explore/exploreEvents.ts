@@ -76,6 +76,7 @@ export interface LockedFocal {
 
 export interface ExploreEventsParts {
   client: EventSource;
+  curatedQids?: readonly number[];
   marks: EventMarks;
   /** The event the dive opens on, or none. */
   focal?: FocalEvent | null;
@@ -198,6 +199,7 @@ const sameAsked = (a: Asked | null, b: Asked) =>
 
 export class ExploreEvents {
   readonly #client: EventSource;
+  readonly #curatedQids?: readonly number[];
   readonly #marks: EventMarks;
   readonly #tier: Tier;
   #focal: FocalEvent | null;
@@ -228,8 +230,16 @@ export class ExploreEvents {
   #focalStrength = 1;
   readonly #reported = new Set<string>();
 
-  constructor({ client, marks, focal = null, arrive = 'fly', tier = 'full' }: ExploreEventsParts) {
+  constructor({
+    client,
+    marks,
+    curatedQids,
+    focal = null,
+    arrive = 'fly',
+    tier = 'full',
+  }: ExploreEventsParts) {
     this.#client = client;
+    this.#curatedQids = curatedQids;
     this.#marks = marks;
     this.#focal = focal;
     this.#tier = tier;
@@ -371,6 +381,7 @@ export class ExploreEvents {
           view: asked.view,
           cellPx: asked.cellPx,
           tier: this.#tier,
+          curatedQids: this.#curatedQids,
           focalQids: asked.focal === null ? [] : [asked.focal],
           invitedQid: asked.invited,
         });

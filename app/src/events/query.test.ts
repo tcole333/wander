@@ -42,6 +42,26 @@ const island = Array.from({ length: 360 }, (_, row) => ({
 }));
 
 describe('the detail budget', () => {
+  test('one authored choice competes inside the world budget and yields to detail on descent', () => {
+    const page = pageOf(
+      [
+        { row: 0, lon: -35 },
+        { row: 1, cls: 1, lon: 35 },
+        { row: 2, cls: 2, lat: 35 },
+        { row: 3, cls: 3, lat: -35 },
+        { row: 4, cls: 4, lon: -35, lat: 35 },
+        { row: 5, cls: 5, lon: 35, lat: 35, score: 20, t0: 5 },
+        { row: 6, cls: 6, lon: -35, lat: -35, score: 10, t0: 5 },
+      ],
+      ['battle', 'treaty', 'expedition', 'shipwreck', 'earthquake', 'eclipse', 'eruption'],
+    );
+    const query = { ...base, view: perspective(5.9), curatedQids: [7, 6] };
+    const rows = (q: EventQuery) =>
+      new EventQueryEngine(indexOf([page])).query(q, 0).markers.map((m) => m.row);
+    expect(rows(query)).toEqual([5, 0, 1, 2]);
+    expect(rows({ ...query, t1: 4 })).toEqual([0, 1, 2, 3]);
+    expect(rows({ ...query, view: perspective(3.6) })).toEqual([0, 1, 2, 3, 4]);
+  });
   test('a separated invitation earns a normal place in a crowded cell, only in its window', () => {
     const engine = new EventQueryEngine(
       indexOf([
@@ -77,7 +97,8 @@ describe('the detail budget', () => {
     const engine = new EventQueryEngine(indexOf([page]));
     const view = perspective(5.9);
     expect(project(view, 76, 0)?.visible).toBe(true);
-    expect(engine.query({ ...base, view }, 0).markers.map((m) => m.row)).toEqual([1, 2, 3, 4]);
+    const query = { ...base, view, curatedQids: [1] };
+    expect(engine.query(query, 0).markers.map((m) => m.row)).toEqual([1, 2, 3, 4]);
   });
   test('the world makes room for different subjects away from a pinned battle', () => {
     const page = pageOf(
@@ -94,7 +115,8 @@ describe('the detail budget', () => {
       ['war', 'military campaign', 'earthquake', 'treaty', 'expedition', 'shipwreck', 'battle'],
     );
     const engine = new EventQueryEngine(indexOf([page]));
-    const query = { ...base, view: perspective(5.9), focalQids: [8] };
+    // The two wars share the pin's subject. The first quake is too close to it.
+    const query = { ...base, view: perspective(5.9), focalQids: [8], curatedQids: [1, 2, 3] };
     const result = engine.query(query, 0);
     expect(result.markers.map((m) => m.row)).toEqual([3, 4, 5, 6, 7]);
     expect(result.labels.map((m) => m.row)).toEqual([3, 4, 5, 6, 7]);
