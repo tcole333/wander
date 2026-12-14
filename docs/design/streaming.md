@@ -1131,10 +1131,10 @@ overview and a 779 KB `all.wev`; together they occupy 2,241,992 B of worker arra
   and the release (`publish-data`, the data server) stops, naming `event-files`, until they match
   the committed lock; `explore` joins the fixture stamp's paths. So after a change to
   `events.tsv.gz`, run `openings`, then `event-files`, and commit the lock. The app bundles the lock
-  (`app/src/explore/openings.ts`) and picks one opening per dive, never one of the visitor's last
-  `openingsRecent`, kept in `localStorage` (`wander.openings.recent`; where storage refuses, the
-  pick goes unremembered); `?opening=Q…` pins one on loopback, and a pin the list lacks fails the
-  dive. Until the overview decodes, or if it fails, the lock draws the opening's mark. The dive
+  (`app/src/explore/openings.ts`). On first arrival the lobby offers Lisbon. Later it picks
+  from outside the visitor's last `openingsRecent` choices. Previewing one leaves that history
+  untouched. Choosing it records it in `localStorage` (`wander.openings.recent`) where available.
+  On loopback `?opening=Q…` pins the preview and the dive. An unknown pin fails the dive. Until the overview decodes, or if it fails, the lock draws the opening's mark. The dive
   lands with the opening focal and its plate pinned, its written line and source on it, unasked.
 - **Committed config:** `pipeline/config/era-bins.yaml` (24 bins in astronomical years, edges −∞,
   −1e5, −4e4, −1e4, −5000, −3000, −2000, −1000, −500, 0, 250, 500, 750, 1000, 1200, 1400, 1500, 1600,
@@ -2108,21 +2108,18 @@ only a failed start or a worker error ends the worker.
     following it. One progress value gives the whole pose (`opening.ts`): the scene's `lamp`
     and ring-swing params and the view's longitude, so the opening needs no program of its own. Any
     press, key or wheel runs the rest of it in 250 ms.
-  - **Lobby:** the instrument turns eastward at 1° of longitude a second at world view, as the Earth
-    does, stops at any input and turns on after 5 s without one; dragging and the wheel work as in
-    the walk. The plaques stand in a column at the left, and the lens shifts right by half the
-    column's reach, which centers the instrument beside it. Tambora stands first, then
-    Magellan–Elcano (1519–1522), each with its title, years, blurb and Begin. Their medallions share
-    the same gilt cuts and dark brass bezel: Tambora's volcano and Magellan's ship under sail.
-    Explore's plaque, All of History (10,000 BCE – 2000) under an armillary, stands last wherever
-    the release names its event index (3.4); a release without one, as the bundled release is until
-    the event files are published, shows the stories' plaques alone.
-    Hover and keyboard focus light each plaque's edge and ember. Short windows scroll the column.
+  - **Lobby.** The globe turns slowly, pauses at any input and resumes after 5 s without one.
+    Resting the pointer on the light holds the turn for a click. The lens shifts right by half
+    the reach of the left column. Wider windows bring the globe closer. Explore the globe leads
+    the column with a question about one event in the openings lock (3.4). A light on the turning
+    globe names its place and year. Both controls lead to that event. The guided stories follow,
+    each with its medallion, title and years. Short windows scroll the column. A release without
+    the event index offers the guided stories alone.
     The ambient events merge both locks' glows (3.9), alternating their ranked picks, keeping
     each at least 450 km from those already taken and stopping at 120 across the whole lobby:
     small hazes of pale brass with no core and a slow, shallow breath, additive and unlit, in
     three's built-in points material, compiled in the precompile. They stay faint and apart, so the
-    chosen story's ember stands out. There is no hover queue yet; the dive's readiness gate covers
+    opening's light stands out. There is no hover queue yet; the dive's readiness gate covers
     beat 1. The walk's knurled brass sound knob stands at the top right beside Credits. It and M
     show and change the same remembered mute before any audio context exists; neither unlocks
     sound in the lobby. One mark and one knob stay mounted for the whole visit (`story/ui/chrome.ts`).
@@ -2131,21 +2128,19 @@ only a failed start or a worker error ends the worker.
     both) in the card's brass frame, on the room darkened as if the lamp had turned to the sheet.
     Its attributions open in a tab of their own, so the walk keeps its place. `/credits` stays for
     direct links and new tabs.
-  - **Folds:** the beat card and Meanwhile each fold down to their heads, so a visitor can clear
-    the globe of either without leaving the story (`story/ui/fold.ts`). A small brass knob in the
-    head, the sound knob's metal in miniature, folds and unfolds on a click, Enter or Space. The
-    card keeps its date line and title and follows the walk on to each beat; Meanwhile keeps its
-    heading. A folded card no longer pushes the globe aside: its reach counts as 0 for the lens
-    shift, so the lens eases back to the page's center, and unfolding brings the shift back. A
-    fold holds across beats and across both stories, remembered per viewer in `localStorage`
-    (`wander.fold.card`, `wander.fold.meanwhile`), or for the visit alone where storage refuses.
-    Under `prefers-reduced-motion` a fold is instant, and the globe takes its new place at once.
-  - **Return:** WANDER at the top left and Escape bring the lobby back from a beat, a break-out or
-    an unfinished dive. Escape first closes Credits when its panel is open. The card and Meanwhile
-    withdraw along their arrival paths, with the Resume plaque, legend and borders' year plate;
-    the ruler lowers as the camera flies back to the view the visitor left in the lobby, using the
-    walk's van Wijk-Nuij path and easing. The lens eases back beside the plaques, the story's
-    effects fade as the ambient glows return, and the plaques and Credits come in at the landing.
+  - **Story card and Elsewhere.** Read more opens the full narrative, illustration and its credit.
+    Sources remain available at either depth. The brass knob folds the card to its date and title.
+    A folded card's reach counts as zero for the lens shift. The fold holds across beats and stories
+    in `localStorage` (`wander.fold.card`), or for the visit where storage refuses. Under
+    `prefers-reduced-motion` a fold and its lens shift are instant. Elsewhere starts closed. Choosing
+    one of its entries closes it, flies there and, in a story, dates and marks the visit and gives
+    its source. Resume returns to the original beat. A dated cue on Tambora's ruler links the
+    eruption to New England, with a return cue for visitors who follow it.
+  - **Return.** WANDER at the top left and Escape bring the lobby back from a beat, a break-out or
+    an unfinished dive. An open disclosure or Credits panel takes Escape first. The ruler lowers
+    and the story's effects fade as the ambient glows return. A story returns to the previous
+    lobby pose. Leaving Explore frames the next invitation if it has changed. Both use the walk's
+    van Wijk-Nuij path and easing, with the plaques and Credits returning at landing.
     The turn resumes after the usual five seconds without input. The knob moves back beside
     Credits in one motion. The flight whirs while the cues and volcanic bed fade to museum room
     tone, which plays on in the lobby; at the landing the sound engine forgets the noise no sound

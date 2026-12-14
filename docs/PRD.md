@@ -26,8 +26,11 @@ prototype source in `docs/reference/spike/` for the three.js prototype that prov
 
 A short opening plays, a few seconds long and skippable: the armillary rings swing into place and
 the globe settles. The visitor lands in the lobby: the instrument at world view, slowly turning,
-with the stories presented as plaques and faint ambient events from the global event index glowing
-on the globe. Choosing a story flies the camera into its first beat.
+with a question and one light naming a place and year. On the first visit the question opens
+on Lisbon in 1755. The light and Explore the globe both lead there. Returning from Explore
+offers another opening, avoiding recent choices. Guided stories sit below the question.
+Choosing one flies the camera into its first beat. Releases without an event index offer
+the guided stories alone.
 
 ### Stories
 
@@ -43,7 +46,7 @@ A story is a sequence of beats. Each beat sets:
 - sources
 
 Play advances through beats with camera flights between them; next and back step manually. At any
-beat the visitor can break out: scrub time, spin and zoom the globe, open Meanwhile, toggle layers.
+beat the visitor can break out: scrub time, spin and zoom the globe, open Elsewhere, toggle layers.
 "Resume story" returns to the beat they left.
 
 **Beat display.** Date, title, and narrative in a vivid, plain, present-tense voice ("On 10 April
@@ -80,12 +83,16 @@ Dragging spins the globe with north kept up. The wheel zooms continuously from t
 instrument down to island scale; the armillary rings fade as the camera passes through them. Named
 camera views exist only as story beats.
 
-### Meanwhile
+### Elsewhere
 
-A panel listing notable events happening elsewhere at the same time as the current beat or scrub
-position, drawn from the global event index and ranked by notability. Each story can pin or hide
-specific entries. Each entry shows its direction from the current view as a compass bearing (an
-idea from the first prototype that worked well), and selecting it flies the globe there.
+Elsewhere opens on request and lists notable events around the current date, with a compass
+bearing for each. Choosing one closes the list and flies there. In a story, the card shows
+the event and its source and the clock follows its date. Resume story returns to the
+interrupted beat.
+
+A connection within a story can also appear on the ruler when the visitor pauses. At the
+Tambora eruption, “Snow in June” leads to New England in 1816 and offers a way back.
+All beats remain available in any order.
 
 ### Layers
 

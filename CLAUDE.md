@@ -21,11 +21,12 @@ the Credits panel. The production entry (`app/index.html`, `app/src/main.ts`) pl
 bundled release, `app/src/generated/release.json`, whose data is on R2; the dev page
 `app/prototype.html?story=tambora|magellan` boots the same walk (`app/src/walk/boot.ts`) under a
 tuning panel. Milestone 3, open-world exploration, is live as it grows (`docs/PRD.md`): the
-lobby's last plaque, All of History, dives into Explore wherever the release names the event
-index, with the free clock over all of history, the now window's events as marks whose plates
-come on hover and pin on a click, the opening's line pinned at the landing, a live Meanwhile, the
-climate at the clock's date and its own sound; `app/prototype.html` without `?story=` starts in
-it. The borders through time, Cliopatria's states from 3400 BCE to 2000 in 523 steps (#80), draw in
+lobby offers Explore the globe first wherever the release names the event index. A question
+and a light on the globe lead to the same opening. Explore has a free clock, event marks with
+plates that appear on hover and pin on a click, climate at the clock's date and its own sound.
+The opening's plate starts pinned. Elsewhere opens the list of contemporaries on request.
+`app/prototype.html` without `?story=` starts in Explore.
+The borders through time, Cliopatria's states from 3400 BCE to 2000 in 523 steps (#80), draw in
 Explore and on the walks' border beats from the bundled release's border steps; a release that
 names none draws no borders. Where the release names the state names too, the look engraves them
 with the borders (owner decision 44); until then it draws none.
