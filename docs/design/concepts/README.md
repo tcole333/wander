@@ -13,3 +13,4 @@ review.
 | [2026-09-27-champleve](2026-09-27-champleve/README.md) | Historical marks as champlevé enamel inlaid in the bronze: city pictographs, battle formations, city growth | Undecided |
 | [2026-12-13-miniatures](2026-12-13-miniatures/README.md) | Oil tanker, steam locomotive, lighthouse and pumpjack for close inspection | Transparent studies with an offline scale comparison |
 | [2026-12-13-miniatures · II](2026-12-13-miniatures/plate-ii.md) | Printing press, waterwheel, merchant caravan and mine headframe | Transparent studies with an offline scale comparison |
+| [2026-12-13-miniatures · III](2026-12-13-miniatures/plate-iii.md) | City gate, drum seismograph, sealed treaty and Galápagos giant tortoise | Transparent studies with an offline scale comparison |

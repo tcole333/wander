@@ -1,6 +1,6 @@
 # Miniature studies · Plate II
 
-[Compare the four PNGs](plate-ii.html) · [Prompts and references](prompts-ii.md) · [Plate I](README.md)
+[Compare the four PNGs](plate-ii.html) · [Prompts and references](prompts-ii.md) · [Plate I](README.md) · [Plate III](plate-iii.md)
 
 Four fixed views for a close look at an object or a journey. Each 1254 × 1254 transparent
 PNG shares the high left light and burnished brass of the first plate. Walnut, oak, cloth
