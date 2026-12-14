@@ -42,6 +42,27 @@ const island = Array.from({ length: 360 }, (_, row) => ({
 }));
 
 describe('the detail budget', () => {
+  test('a separated invitation earns a normal place in a crowded cell, only in its window', () => {
+    const engine = new EventQueryEngine(
+      indexOf([
+        pageOf([
+          { row: 0, lon: -5 },
+          { row: 1, lon: 1 },
+          { row: 2, lon: 1.2 },
+          { row: 3, lon: 1.4, score: 20, t0: 5 },
+        ]),
+      ]),
+    );
+    const q = { ...base, view: perspective(2), focalQids: [1] };
+    const rows = (query: EventQuery) =>
+      active(engine.query(query, 0).markers)
+        .map((m) => m.row)
+        .sort();
+    expect(rows(q)).toEqual([0, 1, 2]);
+    expect(rows({ ...q, invitedQid: 4 })).toEqual([0, 1, 3]);
+    expect(rows({ ...q, invitedQid: 4, t1: 4 })).toEqual([0, 1, 2]);
+    expect(rows({ ...q, invitedQid: 4, view: viewOf() })).toEqual([0, 1, 2]);
+  });
   test('a distinct subject fading at the limb yields to a well-exposed event', () => {
     const page = pageOf(
       [

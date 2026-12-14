@@ -69,6 +69,8 @@ export interface MarkSpec {
   /** The active event: its ember ring, the only mark bright enough to bloom. */
   focal?: boolean;
   hover?: boolean;
+  /** A lower-ranked event in a busy view. It regains full contrast on hover or focus. */
+  secondary?: boolean;
   /** An expanded parent: its glyph as an outline. */
   hollow?: boolean;
   /** An inherited or derived place, or a date known only to the year: a softer outer edge. */
@@ -647,7 +649,9 @@ export class MarkLayer {
       if (!cell || entry.family < 0) continue;
       const limb = limbFade(dir, view.camera);
       const facing = facingOf(dir, view.camera);
-      const alpha = Math.min(1, Math.max(0, spec.opacity)) * this.strength * limb;
+      // Keep this separate from the arrival fade so the neighbours stay put on hover.
+      const contrast = spec.secondary && !spec.focal && !spec.hover ? 0.65 : 1;
+      const alpha = Math.min(1, Math.max(0, spec.opacity)) * this.strength * limb * contrast;
       if (alpha < 1 / 255) continue;
       clip.set(dir.x, dir.y, dir.z, 1).applyMatrix4(view.toClip);
       if (clip.w <= 0) continue;

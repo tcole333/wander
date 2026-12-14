@@ -16,6 +16,8 @@ export interface EventQuery {
   cellPx: number;
   /** Resident story events: exempt from time, nesting, cell and count budgets. Still horizon-culled. */
   focalQids?: number[];
+  /** First choice within the ordinary budget when it can stand apart from the pin. */
+  invitedQid?: number;
 }
 export interface Fade {
   phase: 'in' | 'steady' | 'out';
@@ -41,6 +43,8 @@ export interface EventMark {
   unc: number;
   parent: number;
   focal: boolean;
+  /** Beyond the first few subjects of this view, revealed as the visitor comes closer. */
+  secondary?: boolean;
   /** Context belongs to an expanded parent (outline and label, no point marker). */
   context: boolean;
   extent?: Extent;
@@ -54,6 +58,7 @@ export interface EventResult {
   missingFocal: number[];
 }
 interface Candidate extends Ref {
+  invited?: boolean;
   row: number;
   score: number;
   x: number;
@@ -186,6 +191,10 @@ function budget(
     const first = representatives(candidates, focal, marks.classes, cellPx);
     candidates = [...first, ...candidates.filter((c) => !first.has(c))];
   }
+  // A clue earns one ordinary place, never an extra mark. Its name and seal
+  // should survive the same collision, regardless of earlier incumbents.
+  const invited = candidates.findIndex((c) => c.invited);
+  if (invited > 0) candidates.unshift(...candidates.splice(invited, 1));
   const cells = new Map<string, number>();
   const chosen: Candidate[] = [];
   let remainingFocal = focal.length;
@@ -310,7 +319,21 @@ export class EventQueryEngine {
     const eligible = visible.filter(
       (c) => c.focal || (!hollow.has(c.row) && ancestors(c).every((p) => !blocksChild(p))),
     );
-    const chosen = budget(eligible, markerLimit(query), this.#markers.incumbents(), query.cellPx, {
+    const limit = markerLimit(query);
+    if (query.invitedQid !== undefined && limit > tunables.eventWorld.markers) {
+      const target = eligible.find((c) => c.page.qid[c.i] === query.invitedQid);
+      const pin = eligible.find((c) => c.focal);
+      // Until the anchors can be distinguished the invitation belongs on the
+      // plate or ruler. Leave the broad view's few places for other subjects.
+      if (
+        target &&
+        pin &&
+        target.facing >= 0.35 &&
+        Math.hypot(target.x - pin.x, target.y - pin.y) >= query.cellPx / tunables.declutterCellMarks
+      )
+        target.invited = true;
+    }
+    const chosen = budget(eligible, limit, this.#markers.incumbents(), query.cellPx, {
       classes: this.index.classes,
       visibleParents: (c) =>
         ancestors(c)
@@ -378,9 +401,16 @@ export class EventQueryEngine {
       this.#labels.incumbents(),
       query.cellPx,
     ).map((c) => ({ ...mark(c, context.has(c.row)), text: labelAt(c.page, c.i) }));
+    // Preserve the budget's order, including its preference for different subjects, before
+    // the fade pass puts previously drawn seals first. The pin has its own light.
+    let leads = tunables.eventWorld.markers;
     const result: EventResult = {
       markers: this.#markers.update(
-        chosen.map((c) => mark(c)),
+        chosen.map((c) => {
+          const m = mark(c);
+          if (!c.focal && --leads < 0) m.secondary = true;
+          return m;
+        }),
         now,
       ),
       labels: this.#labels.update(labels, now),

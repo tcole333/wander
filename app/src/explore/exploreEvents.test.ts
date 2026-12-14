@@ -174,6 +174,26 @@ function setup(
 afterEach(() => vi.restoreAllMocks());
 
 describe("Explore's events", () => {
+  it('keeps the first subjects bright and adds quieter events in a close view', () => {
+    const { worker, marks } = setup(
+      Array.from({ length: 7 }, (_, row) => ({
+        row,
+        qid: row + 1,
+        lon: (row - 3) * 3,
+        lat: 0,
+        t0: 1000,
+        t1: 1000,
+        cls: BATTLE,
+      })),
+    );
+    const events = new ExploreEvents({ client: worker, marks });
+    const frame = frameOver(0, 0, 0.65);
+    events.update(frame, at(1000), 0);
+    events.update(frame, at(1000), tunables.eventFade * 2);
+    expect(marks.specs.filter((m) => !m.secondary)).toHaveLength(tunables.eventWorld.markers);
+    expect(byId(marks.specs, 7)).toMatchObject({ secondary: true, opacity: 1 });
+  });
+
   it('marks each event in its pace layer’s family and glyph, its fade stepped each frame', () => {
     const { worker, marks } = setup([
       { row: 0, qid: 10, lon: 10, lat: 45, t0: 990, t1: 1010, cls: BATTLE },
