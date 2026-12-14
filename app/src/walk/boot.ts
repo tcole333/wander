@@ -697,6 +697,7 @@ function startStory(
     },
     afterPlace(frame, nowMs) {
       effects.update(walk.state(), frame, nowMs / 1000, strength);
+      ui.placeVisit(frame);
     },
     ui(drawn) {
       ui.update(walk.state(), drawn, effects.climate(), effects.borders());

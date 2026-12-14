@@ -1,13 +1,13 @@
 // The beat card: a sheet of aged vellum in a thin riveted brass frame at the left, with the date
-// line, the title in engraved capitals over a hairline rule, the beat's text, and its image
-// mounted like a museum card (a mat, a brass bevel and a caption for the credit), sized so
-// all of it shows without scrolling. The image is the story's crop, baked by the media stage and
+// line, title and the opening sentences. Read more unfolds the full text and its image
+// mounted like a museum card (a mat, a brass bevel and a caption for the credit), inside
+// a scrolling sheet. The image is the story's crop, baked by the media stage and
 // read from the data host; its credit comes from the story's lock (../lock.ts). The sources fold
 // into a footnote at its foot, with the Credits link beside them, which opens the Credits panel.
 // A small brass knob in its head folds all but the date line and the title away (fold.ts), and the
 // card, folded, no longer stands in the globe's way. The story's controls live on the time ruler.
 import { creditsLink } from '../../page/creditsPanel';
-import type { WalkState } from '../contract';
+import type { MeanwhileEntry, WalkState } from '../contract';
 import type { LockedFile } from '../lock';
 import type { StoryBeat, StoryImage } from '../story';
 import { button, el, onPress } from './dom';
@@ -17,8 +17,24 @@ import { curlyQuotes, dateLine } from './format';
 /** The frame's width, CSS px, when the card has not been laid out to measure it. */
 const FRAME_PX = 340;
 
+// Keep the first thought intact, including quotations and decimals, on the small card.
+const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
+function introduction(beat: StoryBeat): string {
+  let excerpt = '';
+  for (const { segment } of sentences.segment(beat.paragraphs[0] ?? '')) {
+    if (excerpt.length >= 125 || (excerpt && excerpt.length + segment.length > 220)) break;
+    excerpt += segment;
+  }
+  return curlyQuotes(excerpt.trim());
+}
+
 export class BeatCard {
   readonly element = el('article', 'wu-card wu-lit');
+  readonly #sheet = el('div', 'wu-sheet');
+  readonly #visitSheet = el('div', 'wu-sheet wu-visit');
+  #visit: MeanwhileEntry | null = null;
+  readonly #lead = el('p', 'wu-lead');
+  readonly #more = el('button', 'wu-read');
   readonly #date = el('div', 'wu-date');
   readonly #title = el('h1', 'wu-title');
   readonly #body = el('div', 'wu-body');
@@ -40,7 +56,11 @@ export class BeatCard {
     this.#dataHost = dataHost;
     const head = el('header', 'wu-card-head');
     head.append(this.#date, this.#title, el('div', 'wu-rule'));
-    this.#body.append(this.#text, this.#figure);
+    this.#body.id = 'wu-reading';
+    this.#more.type = 'button';
+    this.#more.setAttribute('aria-controls', this.#body.id);
+    onPress(this.#more, () => this.#expand(this.#text.hidden === true));
+    this.#body.append(this.#lead, this.#text, this.#figure);
     this.#body.addEventListener('scroll', () => this.#checkOverflow());
 
     this.#sources.id = 'wu-sources';
@@ -52,7 +72,7 @@ export class BeatCard {
     sourcesFold.append(this.#sources);
     sourcesFold.addEventListener('transitionend', () => this.#checkOverflow());
     const line = el('div', 'wu-foot-line');
-    line.append(this.#sourcesToggle, creditsLink('wu-card-credits'));
+    line.append(this.#more, this.#sourcesToggle, creditsLink('wu-card-credits'));
     this.#foot.append(line, sourcesFold);
 
     this.#fold = new Fold({
@@ -71,9 +91,10 @@ export class BeatCard {
     });
     head.append(this.#fold.control);
 
-    const sheet = el('div', 'wu-sheet');
-    sheet.append(head, region);
-    this.element.append(sheet);
+    this.#sheet.append(head, region);
+    this.#visitSheet.hidden = true;
+    this.#visitSheet.setAttribute('aria-live', 'polite');
+    this.element.append(this.#sheet, this.#visitSheet);
   }
 
   /**
@@ -84,20 +105,47 @@ export class BeatCard {
     return this.#fold.folded ? 0 : this.element.offsetLeft + this.element.offsetWidth;
   }
 
-  update(state: WalkState): void {
+  update(state: WalkState, visit: MeanwhileEntry | null = null): void {
+    if (visit !== this.#visit) {
+      this.#visit = visit;
+      this.#sheet.hidden = !!visit;
+      this.#visitSheet.hidden = !visit;
+      if (visit) {
+        const link = el('a', 'wu-visit-source', visit.source.title);
+        link.href = visit.source.url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        this.#visitSheet.replaceChildren(
+          el('div', 'wu-date', visit.dateLabel),
+          el('p', 'wu-lead', curlyQuotes(visit.label)),
+          link,
+        );
+      }
+    }
     const beat = state.story.beats[state.beat] ?? null;
     if (beat === this.#beat) return;
     this.#beat = beat;
     if (beat) this.#show(beat);
   }
 
+  #expand(open: boolean): void {
+    this.#more.setAttribute('aria-expanded', String(open));
+    this.#more.textContent = open ? 'Read less' : 'Read more';
+    this.#lead.hidden = open;
+    this.#text.hidden = !open;
+    this.#figure.hidden = !open;
+    this.#body.scrollTop = 0;
+    this.#checkNextFrame();
+  }
+
   #show(beat: StoryBeat): void {
+    this.#lead.textContent = introduction(beat);
+    this.#expand(false);
     this.#date.textContent = dateLine(beat);
     this.#title.textContent = curlyQuotes(beat.title);
     this.#text.replaceChildren(...beat.paragraphs.map((p) => el('p', undefined, curlyQuotes(p))));
     this.#showImage(beat.image);
     this.#showSources(beat);
-    this.#body.scrollTop = 0;
     // Restart the fade-in on the new beat's words.
     this.element.classList.remove('is-fresh');
     void this.element.offsetWidth;
@@ -114,12 +162,9 @@ export class BeatCard {
 
   #showSources(beat: StoryBeat): void {
     this.#openSources(false);
-    const hand = el('span', 'wu-sources-hand', '☞');
-    hand.setAttribute('aria-hidden', 'true');
     this.#sourcesToggle.replaceChildren(
       el('span', 'wu-sources-word', 'Sources'),
       el('span', 'wu-sources-count', String(beat.sources.length)),
-      hand,
     );
     this.#sourcesToggle.setAttribute('aria-label', `Sources, ${beat.sources.length}`);
     const items = beat.sources.map((source) => {

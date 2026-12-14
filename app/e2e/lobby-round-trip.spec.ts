@@ -143,16 +143,17 @@ for (const entry of ['production', 'dev'] as const) {
     await phase(page, 'gone');
     await expect(title).toHaveText(story.beats[0]!.title);
 
-    // The card and Meanwhile fold to their heads. At this spec's 640x400, Meanwhile lies over the
-    // card's head, so a keyboard visitor presses the knobs: Enter one, and Space the other, which
-    // the walk's own Space leaves alone.
+    // The card remembers its fold. Elsewhere starts closed and takes the first Escape.
     const cardKnob = page.getByRole('button', { name: 'Story card', exact: true });
-    const meanwhileKnob = page.getByRole('button', { name: 'Meanwhile', exact: true });
+    const meanwhileKnob = page.getByRole('button', { name: 'Elsewhere', exact: true });
     const cardBody = page.locator('.wu-story .wu-body');
     await cardKnob.focus();
     await page.keyboard.press('Enter');
+    await expect(meanwhileKnob).toHaveAttribute('aria-expanded', 'false');
     await meanwhileKnob.focus();
     await page.keyboard.press(' ');
+    await expect(meanwhileKnob).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
     for (const fold of [cardKnob, meanwhileKnob]) {
       await expect(fold).toHaveAttribute('aria-expanded', 'false');
     }
@@ -195,7 +196,13 @@ for (const entry of ['production', 'dev'] as const) {
     await page.keyboard.press('m');
     await expect(knob).toHaveAttribute('aria-pressed', 'true', { timeout: TIMEOUT });
 
-    await page.locator('.wu-mw-entry').first().click();
+    await expect(meanwhileKnob).toHaveAttribute('aria-expanded', 'false');
+    await meanwhileKnob.click();
+    const first = page.locator('.wu-mw-entry').first();
+    const destination = await first.locator('.wu-mw-label').textContent();
+    await first.click();
+    await expect(page.locator('.wu-visit .wu-lead')).toHaveText(destination!);
+    await expect(page.locator('.wu-mw-list')).toBeHidden();
     await expect(page.locator('.wu-resume')).toHaveClass(/is-shown/);
     await page.keyboard.press('Escape');
     await phase(page, 'idle');

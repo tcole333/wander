@@ -195,6 +195,8 @@ test('shows Explore’s plaque first, dives in, labels its marks, scrubs and ret
   // answered, which settled() waits for.
   await settled(page);
   const entries = page.locator('.wu-meanwhile .wu-mw-entry');
+  await expect(entries.first()).toBeHidden();
+  await page.locator('.wu-mw-head').click();
   await expect(entries.first()).toBeVisible();
   const name = await entries.first().locator('.wu-mw-label').textContent();
   await entries.first().click();

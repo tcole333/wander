@@ -11,6 +11,7 @@ import '@fontsource/source-serif-4/400-italic.css';
 import '@fontsource/source-serif-4/600.css';
 import './tokens.css';
 import './walkUi.css';
+import { eventViewOf, project } from '../../events/view';
 import type { CreateWalkUi, WalkUi } from '../contract';
 import { BordersPlate } from './bordersPlate';
 import { BeatCard } from './card';
@@ -34,15 +35,35 @@ export const createWalkUi: CreateWalkUi = (
   resume.textContent = 'Resume story';
   const legend = new ClimateLegend();
   const plate = new BordersPlate();
-  layer.append(plate.element, card.element, panel.element, legend.element, ruler.element, resume);
+  const light = el('div', 'wu-visit-light');
+  light.hidden = true;
+  layer.append(
+    light,
+    plate.element,
+    card.element,
+    panel.element,
+    legend.element,
+    ruler.element,
+    resume,
+  );
   root.append(layer);
 
   let away: boolean | null = null;
   return {
+    placeVisit(frame) {
+      const visit = panel.visit;
+      if (!visit) {
+        if (!light.hidden) light.hidden = true;
+        return;
+      }
+      const point = project(eventViewOf(frame), ...visit.at);
+      light.hidden = !point?.visible || point.facing < 0.1;
+      if (point?.visible) light.style.transform = `translate(${point.x}px, ${point.y}px)`;
+    },
     update(state, view, climate, borders) {
-      card.update(state);
-      ruler.update(state);
       panel.update(state, view);
+      card.update(state, panel.visit);
+      ruler.update(state);
       legend.update(state.flight === null ? climate : null);
       plate.update(borders);
       if ((state.mode === 'breakout') !== away) {
