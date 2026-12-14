@@ -71,7 +71,40 @@ test('the handler describes rows and answers Meanwhile, naming what it cannot fi
     focalQids: [],
   });
   expect(meanwhile).toMatchObject({ type: 'meanwhile', generation: 3 });
+  expect(meanwhile).not.toHaveProperty('related');
   if (meanwhile.type === 'meanwhile') expect(meanwhile.events).toHaveLength(3);
+});
+
+test('a single pin adds nearby choices even outside the window or already marked', async () => {
+  const release = readStageRecord<EventsRelease>('event-files');
+  const runtime = new EventRuntime();
+  await runtime.handle({ type: 'init', release, tier: 'full' });
+  for (const f of release.files)
+    await runtime.handle({ type: 'load', key: f.key, buf: readFixtureFile(f.key).buffer });
+  const day = dayFromIso('1815-06-18');
+  const request = {
+    type: 'meanwhile' as const,
+    generation: 4,
+    t0: day,
+    t1: day,
+    center: [4.41222, 50.67806] as [number, number],
+    view: viewOf(0.47, 4.41222, 50.67806),
+    count: 3,
+    exclude: [48314, 920107],
+    focalQids: [48314],
+  };
+  const reply = await runtime.handle(request);
+  expect(reply).toMatchObject({
+    type: 'meanwhile',
+    events: [],
+    related: [
+      { from: 48314, qid: 920107, kind: 'shared', context: 'Hundred Days', days: 0, t1: day + 1 },
+      { qid: 705936, days: -2 },
+      { qid: 855429, days: -2 },
+    ],
+  });
+  const several = await runtime.handle({ ...request, focalQids: [48314, 920107] });
+  expect(several).not.toHaveProperty('related');
 });
 
 test('a failed Meanwhile or description names its request and leaves the worker running', async () => {

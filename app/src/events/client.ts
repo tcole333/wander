@@ -234,6 +234,7 @@ export class EventClient {
         if (reply.generation <= this.#meanwhileDelivered) continue;
         this.#meanwhileDelivered = reply.generation;
         for (const event of reply.events) this.#remember(event);
+        for (const event of reply.related ?? []) this.#remember(event);
         replies.push(reply);
         continue;
       }

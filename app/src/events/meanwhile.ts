@@ -2,7 +2,9 @@
 // elsewhere. A story's lists come from its lock (story/meanwhile.ts); Explore's come from here, in
 // the worker, over the resident index.
 import { tunables } from '../config/tunables';
+import { HISTORY } from '../time/exploreTime';
 import { describeRef, type EventDescription } from './describe';
+import { labelAt, type EventPage } from './page';
 import type { EventIndex, Ref } from './residency';
 import { project, validateView, type EventView } from './view';
 
@@ -27,6 +29,15 @@ export interface MeanwhileEvent extends EventDescription {
   cls: number;
   flags: number;
   score: number;
+}
+export interface RelatedEvent extends MeanwhileEvent {
+  /** Q number of the pin this choice belongs to. */
+  from: number;
+  kind: 'shared' | 'compare';
+  /** The nearest named common ancestor, only for 'shared'. */
+  context?: string;
+  /** Start date relative to the pin's, negative for an earlier start. */
+  days: number;
 }
 
 /**
@@ -69,11 +80,11 @@ function validate(q: MeanwhileQuery): void {
 }
 
 /** The display parents above a row, nearest first, stopping at a cycle or a row not resident. */
-function ancestors(index: EventIndex, { page, i }: Ref): number[] {
+function ancestors(index: EventIndex, { page, i }: Ref, limit = Infinity): number[] {
   const rows: number[] = [];
   const seen = new Set([page.row[i]!]);
   let row = page.parent[i]!;
-  while (row !== -1 && !seen.has(row)) {
+  while (row !== -1 && !seen.has(row) && rows.length < limit) {
     rows.push(row);
     seen.add(row);
     const parent = index.row(row);
@@ -131,11 +142,85 @@ export function meanwhileEvents(index: EventIndex, query: MeanwhileQuery): Meanw
     for (const r of lineage) chosenAncestors.add(r);
     return chosen.length >= query.count;
   });
-  return chosen.map(({ ref: { page, i }, ref }) => ({
+  return chosen.map(({ ref }) => destination(index, ref));
+}
+
+function destination(index: EventIndex, ref: Ref): MeanwhileEvent {
+  const { page, i } = ref;
+  return {
     ...describeRef(index, ref),
     at: [page.lon[i]! / 1e5, page.lat[i]! / 1e5],
     cls: page.cls[i]!,
     flags: page.flags[i]!,
     score: page.score[i]!,
+  };
+}
+
+// Without a shared parent, only compare specific physical phenomena on different days.
+// The index can name the same shock twice, with slightly different places (Oslo, 1904).
+const comparable = new Set(['earthquake', 'volcanic eruption', 'tsunami', 'tropical cyclone']);
+const compareArc = cosArc(1000);
+const localArc = cosArc(200);
+
+/** Both ends of a link need their own place and a short, day-precise date on the ruler. */
+function eligible(page: EventPage, i: number): boolean {
+  return (
+    !(page.flags[i]! & BORROWED_PLACE) &&
+    page.prec[i]! >= 11 &&
+    page.t1[i]! - page.t0[i]! + 1 <= 31 &&
+    page.t0[i]! >= HISTORY.start &&
+    page.t0[i]! <= HISTORY.end
+  );
+}
+
+/**
+ * Up to three ways on from a pin, independent of the camera, decluttering and the now window.
+ * A named parent or grandparent shared within a year comes first. Prefer the same day, then
+ * nearby events within a week, before sorting by gap, proximity and the index's score order.
+ */
+export function relatedEvents(index: EventIndex, from: number): RelatedEvent[] {
+  const pin = index.qid(from);
+  if (!pin || !eligible(pin.page, pin.i)) return [];
+  const { page: p, i: n } = pin;
+  const cls = p.cls[n]!;
+  const compare = comparable.has(index.classes[cls]!);
+  const contexts = new Map<number, string>();
+  for (const row of ancestors(index, pin, 2)) {
+    const ancestor = index.row(row);
+    const name = ancestor && labelAt(ancestor.page, ancestor.i).trim();
+    if (name) contexts.set(row, name);
+  }
+  if (!compare && !contexts.size) return [];
+  const center = dirOf(p.lon[n]! / 1e5, p.lat[n]! / 1e5);
+  const picks: { ref: Ref; context?: string; days: number; near: number; priority: number }[] = [];
+  index.forEach((page, i) => {
+    if (page.cls[i] !== cls || page.qid[i] === from || !eligible(page, i)) return;
+    const days = page.t0[i]! - p.t0[n]!;
+    const gap = Math.abs(days);
+    if (gap > 365) return;
+    const ref = { page, i };
+    const parents = ancestors(index, ref, 2);
+    if (contexts.has(page.row[i]!) || parents.includes(p.row[n]!)) return;
+    const shared = parents.find((row) => contexts.has(row));
+    const context = shared === undefined ? undefined : contexts.get(shared);
+    const near = dot(center, dirOf(page.lon[i]! / 1e5, page.lat[i]! / 1e5));
+    if (!context && (!compare || gap === 0 || gap > 31 || near < compareArc)) return;
+    if (gap === 0 && page.lon[i] === p.lon[n] && page.lat[i] === p.lat[n]) return;
+    const priority = gap === 0 ? 0 : gap <= 7 && near >= localArc ? 1 : 2;
+    picks.push({ ref, context, days, near, priority });
+  });
+  // A stable sort keeps score and global row order for ties across pages.
+  picks.sort(
+    (a, b) =>
+      Number(!!b.context) - Number(!!a.context) ||
+      a.priority - b.priority ||
+      Math.abs(a.days) - Math.abs(b.days) ||
+      b.near - a.near,
+  );
+  return picks.slice(0, 3).map(({ ref, context, days }) => ({
+    ...destination(index, ref),
+    from,
+    days,
+    ...(context ? { kind: 'shared' as const, context } : { kind: 'compare' as const }),
   }));
 }

@@ -5,7 +5,7 @@ import { dayFromIso } from '../story/dates';
 import { readFixtureFile, readStageRecord } from '../test/fixture';
 import { indexOf, pageOf, viewOf } from '../test/events';
 import { decodePage } from './page';
-import { meanwhileEvents, type MeanwhileQuery } from './meanwhile';
+import { meanwhileEvents, relatedEvents, type MeanwhileQuery } from './meanwhile';
 import { EventIndex } from './residency';
 
 const EARTH_KM = 6371.0088;
@@ -176,6 +176,87 @@ test('no count asks for nothing, and a malformed question throws', () => {
     expect(() => meanwhileEvents(spread(), { ...base, ...bad })).toThrow('invalid meanwhile');
   const flat = { ...base, view: { ...base.view, width: 0 } };
   expect(() => meanwhileEvents(spread(), flat)).toThrow('invalid event view');
+});
+
+test('a comparison needs two short, precisely dated events of the same kind close together', () => {
+  const day = dayFromIso('1755-11-01');
+  const adjacent = { t0: day + 1, t1: day + 1, lon: -9, lat: 38.7 };
+  const index = indexOf([
+    pageOf(
+      [
+        { row: 0, qid: 191055, t0: day, t1: day, lon: -9.13902, lat: 38.70804 },
+        { ...adjacent, row: 1, prec: 10 },
+        { ...adjacent, row: 2, flags: 1 },
+        { ...adjacent, row: 3, flags: 2 },
+        { ...adjacent, row: 4, t1: day + 32 },
+        { ...adjacent, row: 5, t0: day - 32, t1: day - 32 },
+        { ...adjacent, row: 6, lat: 48 },
+        { ...adjacent, row: 7, cls: 1 },
+        { row: 8, qid: 115809087, t0: day + 26, t1: day + 26, lon: -5, lat: 34.08 },
+      ],
+      ['earthquake', 'tsunami'],
+    ),
+  ]);
+  const picks = relatedEvents(index, 191055);
+  expect(picks).toMatchObject([{ from: 191055, qid: 115809087, kind: 'compare', days: 26 }]);
+  expect(picks[0]).not.toHaveProperty('context');
+  expect(relatedEvents(index, 115809087)).toMatchObject([{ qid: 191055, days: -26 }]);
+  expect(relatedEvents(index, 2)).toEqual([]);
+  expect(relatedEvents(index, 3)).toEqual([]);
+});
+
+test('battles need a resident, named common parent within two generations and a year', () => {
+  const index = indexOf([
+    pageOf([
+      { row: 0, parent: 1 },
+      { row: 1, label: 'Campaign', parent: 2 },
+      { row: 2, label: 'War', parent: 3 },
+      { row: 3, label: 'Wider conflict' },
+      { row: 4, parent: 3 },
+      { row: 5, parent: 2, t0: 367, t1: 367 },
+      { row: 6, parent: 99 },
+      { row: 7, parent: 99 },
+      { row: 8 },
+      { row: 9, parent: 1, t0: 366, t1: 366 },
+    ]),
+  ]);
+  expect(relatedEvents(index, 1)).toMatchObject([
+    { row: 9, kind: 'shared', context: 'Campaign', days: 365 },
+  ]);
+  expect(relatedEvents(index, 7)).toEqual([]);
+  expect(relatedEvents(index, 9)).toEqual([]);
+});
+
+test('shared context comes before comparison, then same-day and nearby starts in a week', () => {
+  const index = indexOf([
+    pageOf(
+      [
+        { row: 0, parent: 1 },
+        { row: 1, label: 'Sequence' },
+        { row: 2, lon: 1, t0: 2 },
+        { row: 3, parent: 1, lon: 6, t0: 2 },
+        { row: 4, parent: 1, lon: 1, t0: 3 },
+        { row: 5, parent: 1, lon: 7 },
+      ],
+      ['earthquake'],
+    ),
+  ]);
+  expect(relatedEvents(index, 1).map((e) => e.row)).toEqual([5, 4, 3]);
+});
+
+test('a second record on the same day needs a shared context and a different place', () => {
+  const index = indexOf([
+    pageOf(
+      [
+        { row: 0, parent: 1 },
+        { row: 1, label: 'Sequence' },
+        { row: 2, parent: 1 },
+        { row: 3, lon: 0.1 },
+      ],
+      ['earthquake'],
+    ),
+  ]);
+  expect(relatedEvents(index, 1)).toEqual([]);
 });
 
 test('the fixture at Waterloo finds events of 1815 with places of their own, far from Belgium', async () => {

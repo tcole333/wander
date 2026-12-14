@@ -378,9 +378,11 @@ describe('Meanwhile', () => {
     client.drain(0);
     client.drain(tunables.meanwhileRest);
     const pick = { ...described(7), at: [10, 20] as [number, number], cls: 0, flags: 0, score: 5 };
-    worker.reply({ type: 'meanwhile', generation: 1, events: [pick] });
+    const link = { ...pick, ...described(9), from: 48314, kind: 'compare' as const, days: 2 };
+    worker.reply({ type: 'meanwhile', generation: 1, events: [pick], related: [link] });
     client.drain(300);
     expect(client.description(7)).toEqual(pick);
+    expect(client.description(9)).toEqual(link);
     client.drain(310);
     expect(sentOf(worker, 'describe')).toEqual([]);
     client.dispose();
