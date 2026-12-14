@@ -80,12 +80,17 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
   );
   await expect(names).toHaveCount(5);
   const town = page.locator('.ground-name').filter({ hasText: /Yerba Buena|San Francisco/ });
+  const note = page.getByRole('complementary', { name: 'California' });
   await expect(town).toHaveText('Yerba Buena');
+  await expect(note).toContainText('29 January 1847');
+  await expect(note).toContainText('The town takes its name from the cove.');
+  await expect(town).toHaveClass(/is-selected/);
   const day = () => page.evaluate(() => window.__worldTime!.state().day);
   expect(await day()).toBe(dayFromIso('1847-01-29'));
   await render('Yerba Buena on 29 January');
   await page.keyboard.press('ArrowRight');
   await expect(town).toHaveText('San Francisco');
+  await expect(note).toContainText('official records');
   await expect.poll(day).toBe(dayFromIso('1847-01-30'));
   await render('San Francisco on 30 January');
   const viewport = page.viewportSize()!;
@@ -97,6 +102,7 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
     await page.setViewportSize(viewport);
   }
   await layers.locator('summary').click();
+  await expect(note).toBeHidden();
   await expect(date).toHaveText('Land-use estimate · 1840', { timeout: 90_000 });
   await layers.getByRole('button', { name: 'Cullumah' }).click();
   await expect(layers.locator('.ground-note')).toContainText('Nisenan');
@@ -160,6 +166,37 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
   await expect(drops).toHaveCount(1);
   await expect(drops).toContainText('Ekofisk');
   await render('Ekofisk in 1971');
+  const previous = await page.evaluate(() => ({
+    view: window.__wanderView!.view(),
+    time: window.__worldTime!.state(),
+  }));
+  await layers.locator('summary').click();
+  await visit.press('Enter');
+  await expect(oil).toBeHidden();
+  const later = note.getByRole('button', { name: 'One day later, 30 January 1847' });
+  await expect(later).toBeFocused({ timeout: 90_000 });
+  await later.press('Enter');
+  await expect(town).toHaveText('San Francisco');
+  await note.getByRole('button', { name: 'One day earlier, 29 January 1847' }).click();
+  await expect(town).toHaveText('Yerba Buena');
+  await layers.locator('summary').click();
+  await expect(layers.getByLabel('Oil production')).toBeChecked();
+  await expect(layers.getByLabel('Settled land')).not.toBeChecked();
+  await layers.locator('summary').click();
+  await note.getByRole('button', { name: 'Back to Ekofisk · 1971' }).click();
+  await expect(note).toBeHidden();
+  await page.waitForFunction(
+    () => !window.__worldTime?.moving() && window.__wanderView?.ready(),
+    null,
+    { timeout: 90_000 },
+  );
+  await expect(oil.getByRole('combobox')).toHaveValue('fields/43506');
+  await expect(amount).toHaveText('357,000 Sm³');
+  expect(await page.evaluate(() => window.__worldTime!.state())).toEqual(previous.time);
+  const restored = await page.evaluate(() => window.__wanderView!.view());
+  expect(restored.lon).toBeCloseTo(previous.view.lon);
+  expect(restored.lat).toBeCloseTo(previous.view.lat);
+  expect(restored.viewKm).toBeCloseTo(previous.view.viewKm);
   await page.evaluate((day) => window.__worldTime!.seek(day), dayFromIso('1970-07-01'));
   await expect(amount).toHaveText('No figure');
   await expect(drops).toHaveCount(0);

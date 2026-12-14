@@ -45,6 +45,8 @@
   border-color: var(--brass);
 }
 /* Layers borrows Meanwhile's place while the sheet is open. */
+.ground-visit-note:has(~ .ground-panel[open]),
+.ground-visit-note:not([hidden]) ~ .wu-mode > .wu-meanwhile,
 .ground-panel[open] ~ .wu-mode > .wu-meanwhile,
 .ground-panel[open] ~ .wu-mode > .wu-legend {
   visibility: hidden;
@@ -205,6 +207,70 @@
 }
 .ground-visit:hover {
   text-decoration-color: currentColor;
+}
+.ground-visit-note {
+  position: absolute;
+  z-index: 11;
+  top: 66px;
+  right: 26px;
+  box-sizing: border-box;
+  width: min(276px, calc(100vw - 40px));
+  padding: 13px 18px;
+  background: var(--brushed), linear-gradient(150deg, #3d3124, #201811);
+  border: 1px solid var(--brass-lo);
+  border-radius: 2px;
+  box-shadow:
+    inset 1px 1px 0 #f7d59440,
+    var(--cast-near);
+  color: var(--ivory);
+  font: 16px/1.35 var(--reading);
+}
+.ground-visit-note span {
+  color: var(--brass-hi);
+  font: small-caps 14px var(--display);
+  letter-spacing: 0.06em;
+}
+.ground-visit-note h3 {
+  margin: 6px 0;
+  font: 19px/1.25 var(--display);
+}
+.ground-visit-note p {
+  margin: 0 0 6px;
+}
+.ground-visit-note button {
+  color: var(--brass-hi);
+}
+.ground-visit-note .ground-visit {
+  min-height: 28px;
+  font-size: 16px;
+  text-decoration-color: var(--brass);
+}
+.ground-visit-note .ground-back {
+  width: 100%;
+  margin-top: 7px;
+  padding-top: 8px;
+  border-top: 1px solid var(--brass-lo);
+  font-size: 14px;
+  text-align: left;
+}
+.ground-note-close {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 28px;
+  height: 28px;
+  background: none;
+  border: 0;
+  font: 23px/24px var(--reading);
+  cursor: pointer;
+}
+.ground-visit-note button:hover {
+  color: #f8e2ae;
+  text-decoration-color: currentColor;
+}
+.ground-visit-note button:focus-visible {
+  outline: 2px solid var(--brass-hi);
+  outline-offset: 2px;
 }
 .ground-sheet p {
   margin: 0;

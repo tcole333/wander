@@ -1,7 +1,11 @@
 import type { SurfaceLook } from '../contract';
 import { overlaps, plateBox, SIDES, type Box } from '../explore/platePlacement';
 import type { PlacedMark } from '../marks/marks';
-import { button, el } from '../story/ui/dom';
+import { formatHistorical } from '../story/dates';
+import { arcKm } from '../story/effects/geo';
+import { button, el, passFocus } from '../story/ui/dom';
+import type { ViewState } from '../view/viewState';
+import { californiaStep, californiaVisit } from './california';
 import type { GroundPlace, LocalName } from './places';
 
 export interface MapLabel {
@@ -32,14 +36,95 @@ function nameBoxes(mark: PlacedMark, size: { width: number; height: number }): B
 export class LocalNames {
   readonly list = el('div', 'ground-index');
   readonly note = el('p', 'ground-note');
+  readonly visit = el('aside', 'ground-visit-note');
+  readonly #fact = el('div');
+  readonly #step = button('ground-visit', '', () => {
+    if (this.#target !== undefined) this.#seek?.(this.#target);
+  });
+  readonly #back = button('ground-visit ground-back', '', () => {
+    const resume = this.#resume;
+    this.dismiss();
+    resume?.();
+  });
+  #seek?: (day: number) => void;
+  #resume?: () => void;
+  #target?: number;
+  #highlight?: string;
   readonly #entries = new Map<string, Entry>();
   #selected = '';
 
   constructor(
     readonly root: HTMLElement,
     readonly look: SurfaceLook,
+    readonly summary: HTMLElement,
   ) {
     this.note.setAttribute('aria-live', 'polite');
+    this.visit.hidden = true;
+    this.visit.setAttribute('aria-label', 'California');
+    this.#fact.setAttribute('aria-live', 'polite');
+    this.#fact.setAttribute('aria-atomic', 'true');
+    const close = button('ground-note-close', 'Close California note', () => this.dismiss());
+    close.textContent = '×';
+    this.visit.append(close, this.#fact, this.#step, this.#back);
+    this.visit.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      this.dismiss();
+    });
+    root.append(this.visit);
+  }
+
+  begin(seek: (day: number) => void, back?: { label: string; resume: () => void }): void {
+    this.#seek = seek;
+    this.#highlight = undefined;
+    this.#target = undefined;
+    this.visit.hidden = true;
+    if (back) {
+      this.#resume = back.resume;
+      this.#back.textContent = back.label;
+      this.#back.setAttribute('aria-label', back.label);
+    }
+    this.#back.hidden = !this.#resume;
+  }
+
+  dismiss(): void {
+    if (!this.#seek) return;
+    passFocus(this.visit, this.summary);
+    this.visit.hidden = true;
+    this.#seek = undefined;
+    this.#resume = undefined;
+    this.#target = undefined;
+    this.#highlight = undefined;
+  }
+
+  /** Wait for the flight to arrive. Only the explicit visit brings the note out of Layers. */
+  showVisit(places: readonly GroundPlace[], day: number, view: ViewState): void {
+    if (!this.#seek || (this.visit.hidden && Math.floor(day) !== californiaVisit.day)) return;
+    const step = californiaStep(day);
+    if (
+      !step ||
+      view.viewKm > 2200 ||
+      arcKm([view.lon, view.lat], step.site.at) > view.viewKm / 2
+    ) {
+      if (!this.visit.hidden) this.dismiss();
+      return;
+    }
+    this.#highlight = places.find((p) => p.site === step.site)?.mark.id;
+    if (this.#target === step.target) return;
+    if (this.#highlight) this.#selected = this.#highlight;
+    this.#target = step.target;
+    this.visit.hidden = false;
+    this.#fact.replaceChildren(
+      el('span', undefined, formatHistorical(day)),
+      el('h3', undefined, step.site.name),
+      el('p', undefined, step.site.detail),
+    );
+    this.#step.textContent = step.target > day ? 'One day later' : 'One day earlier';
+    this.#step.setAttribute(
+      'aria-label',
+      this.#step.textContent + ', ' + formatHistorical(step.target),
+    );
+    passFocus(this.summary, this.#step);
   }
 
   set(places: readonly GroundPlace[]): void {
@@ -103,7 +188,7 @@ export class LocalNames {
   place(width: number, height: number, open: boolean): void {
     if (!this.#entries.size) return;
     for (const [id, { label }] of this.#entries)
-      label.classList.toggle('is-selected', open && this.#selected === id);
+      label.classList.toggle('is-selected', (open ? this.#selected : this.#highlight) === id);
     placeLabels(this.look, 'ground', this.#entries, width, height, open);
   }
 }

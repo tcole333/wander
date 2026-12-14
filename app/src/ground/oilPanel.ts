@@ -131,6 +131,19 @@ export class OilPanel {
     this.group.hidden = !visit;
   }
 
+  /** A visit elsewhere puts away the register. The production layer keeps its own switch. */
+  tuck(): string | undefined {
+    if (this.panel.hidden) return undefined;
+    this.panel.hidden = true;
+    return this.#current?.name ?? 'oil production';
+  }
+
+  resume(): void {
+    if (!this.#toggle.checked) return;
+    this.#open();
+    this.#select.focus({ preventScroll: true });
+  }
+
   #open(): void {
     const fromLayers = this.group.contains(document.activeElement);
     this.#toggle.checked = true;
@@ -245,9 +258,7 @@ export class OilPanel {
     for (const { series, mark, amount } of producers) {
       let label = previous.get(mark.id)?.label;
       if (!label) {
-        label = button('ground-name oil-label', series.name, () => {
-          this.#id = series.id;
-        });
+        label = button('ground-name oil-label', series.name, () => this.pick(mark.id));
         label.tabIndex = -1;
         this.root.append(label);
       }
@@ -277,7 +288,9 @@ export class OilPanel {
   }
 
   pick(id: string | null): void {
-    if (id && this.#labels.has(id)) this.#id = id.slice('oil/'.length);
+    if (!id || !this.#labels.has(id)) return;
+    this.#id = id.slice('oil/'.length);
+    if (this.panel.hidden) this.#open();
   }
 
   title(id: string): string | undefined {

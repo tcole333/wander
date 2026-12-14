@@ -7,7 +7,7 @@ import { dayFromIso } from '../story/dates';
 import type { LonLat } from '../story/story';
 import { faceOf, faceSt, lonLatToDir, tileOf } from '../surface/cube';
 import { readFixtureFile, readStageRecord } from '../test/fixture';
-import { californiaNames, californiaVisit } from './california';
+import { californiaNames, californiaStep, californiaVisit } from './california';
 import { fieldIndex, settlementField, type City } from './data';
 import { citySample, localPlaces, mineralSites } from './places';
 import { SettlementField } from './settlement';
@@ -165,4 +165,16 @@ test('the Bay town keeps its location across the ordinance, within the dated Cal
   expect(californiaNames(dayFromIso('1846-01-01'))).toHaveLength(5);
   expect(californiaNames(dayFromIso('1848-12-31'))).toHaveLength(5);
   expect(californiaNames(dayFromIso('1849-01-01'))).toEqual([]);
+});
+
+test('the California visit steps across the ordinance in either direction on its two dates', () => {
+  const day = dayFromIso('1847-01-30');
+  const forward = californiaStep(californiaVisit.day);
+  const back = californiaStep(forward!.target);
+  expect(forward).toMatchObject({ site: { name: 'Yerba Buena' }, target: day });
+  expect(back).toMatchObject({ site: { name: 'San Francisco' }, target: day - 1 });
+  expect(californiaStep(day - 0.1)).toEqual(forward);
+  expect(californiaStep(day + 0.9)).toEqual(back);
+  expect(californiaStep(day - 1.1)).toBeUndefined();
+  expect(californiaStep(day + 1)).toBeUndefined();
 });

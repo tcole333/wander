@@ -48,15 +48,22 @@ const before: LocalName[] = [
   },
 ];
 
-const after = before.map((site) =>
-  site === bay
-    ? {
-        ...site,
-        name: 'San Francisco',
-        detail: 'On 30 January 1847, the town adopts San Francisco in its official records.',
-      }
-    : site,
-);
+const renamed: LocalName = {
+  ...bay,
+  name: 'San Francisco',
+  detail: 'On 30 January 1847, the town adopts San Francisco in its official records.',
+};
+const after = before.map((site) => (site === bay ? renamed : site));
+const forward = { site: bay, target: ordinance };
+const back = { site: renamed, target: californiaVisit.day };
+
+/** Offer the step only on the eve of the ordinance and on the day it took effect. */
+export function californiaStep(day: number): { site: LocalName; target: number } | undefined {
+  const date = Math.floor(day);
+  if (date === californiaVisit.day) return forward;
+  if (date === ordinance) return back;
+  return undefined;
+}
 
 export function californiaNames(day: number): readonly LocalName[] {
   if (day < start || day >= end) return [];
