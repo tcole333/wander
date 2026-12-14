@@ -7,6 +7,7 @@
   font-variant-numeric: tabular-nums;
 }
 .ground-oil:has(~ .ground-panel[open]),
+.ground-oil:has(~ .wu-explore.is-reading),
 .ground-oil:not([hidden]) ~ .wu-mode > .wu-meanwhile {
   visibility: hidden;
 }
@@ -23,6 +24,18 @@
 }
 .oil-visits {
   margin-top: 5px;
+}
+.ground-panel .oil-visits {
+  display: grid;
+  grid-template-columns: auto auto;
+  row-gap: 4px;
+  text-align: left;
+}
+.ground-panel .oil-visits > button {
+  text-align: left;
+}
+.ground-panel .oil-visits > button:first-child {
+  grid-column: 1 / -1;
 }
 .oil-head {
   padding-bottom: 5px;
@@ -41,6 +54,29 @@
   color: var(--garnet);
   font: 23px/24px var(--reading);
   cursor: pointer;
+}
+.oil-read:not([hidden]) {
+  color: var(--garnet);
+  display: block;
+  width: 100%;
+  text-align: center;
+  border: 0;
+  border-top: 1px solid #795d3a66;
+  background: none;
+  padding: 9px 0 4px;
+  font:
+    22px/1.15 Reed,
+    cursive;
+  cursor: pointer;
+}
+.oil-read em {
+  display: block;
+  font: italic 15px var(--reading);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.oil-read:hover {
+  background: #82472510;
 }
 .ground-sheet .oil-status:not(:empty) {
   margin: 12px 0;
@@ -173,4 +209,61 @@
   font-size: 14px;
   font-weight: 400;
   color: #f3d7a0;
+}
+
+/* Keep the field in sight when the visitor puts the full-page notebook away. */
+@media (max-width: 800px) {
+  .ground-oil:not([hidden]):has(.oil-read:not([hidden])) {
+    padding: 8px;
+    .ground-sheet {
+      padding: 6px 12px;
+    }
+    .oil-head {
+      position: absolute;
+      right: 21px;
+      top: 14px;
+      border: 0;
+    }
+    .oil-head h3,
+    .oil-visits,
+    .oil-unit,
+    .oil-read span,
+    .oil-axis {
+      display: none;
+    }
+    select {
+      width: calc(100% - 30px);
+      margin: 0 0 0 -4px;
+    }
+    .oil-reading {
+      margin: 4px 0;
+      font-size: 16px;
+    }
+    .oil-graph,
+    .oil-graph .is-year::before {
+      height: 34px;
+    }
+    .oil-graph .is-year::after {
+      bottom: 32px;
+    }
+    .oil-read {
+      padding: 8px 0 3px;
+      border: 0;
+    }
+    & ~ .wu-explore .fn-tab {
+      visibility: hidden;
+    }
+  }
+}
+@media (max-width: 510px) {
+  :has(> .wu-explore) > .wu-chrome:not(.in-lobby) .wu-mark {
+    left: 6px;
+    top: 19px;
+    scale: 0.6;
+  }
+}
+@media (max-width: 365px) {
+  :has(> .wu-explore) > .wu-chrome:not(.in-lobby) .wu-mark {
+    scale: 0.44;
+  }
 }

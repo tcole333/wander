@@ -407,11 +407,16 @@ async function assemble(
     onStory(choice);
     if (!sound) throw new Error('the page has no lobby to begin from');
     let next: Mode;
+    const preview =
+      start === 'explore' && choice.kind === 'explore'
+        ? new URLSearchParams(location.search)
+        : undefined;
     if (choice.kind === 'explore') {
       if (!explore) throw new Error('the page has no Explore to begin');
       next = startExplore({
+        oil: ground?.oil,
         opening: openingForDive(location, choice.opening),
-        northSea: start === 'explore' && new URLSearchParams(location.search).has('northSea'),
+        northSea: preview?.has('northSea'),
         root: host,
         canvas: renderer.domElement,
         renderer,
@@ -449,6 +454,7 @@ async function assemble(
     }
     mode = next;
     ground?.show(next.visit, next.seek);
+    if (preview?.has('ekofisk') && !preview.has('northSea')) ground?.oil?.visit('fields');
     sound.start(arrive === 'fly');
     measureLens();
     return next;

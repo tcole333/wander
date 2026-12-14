@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { dayFromIso } from '../src/story/dates';
 import type {} from '../src/page/viewHook';
 import type {} from '../src/explore/explore';
 import { test } from './idle';
@@ -144,5 +145,112 @@ test('the three North Sea readers share one globe and one clock @gpu', async ({ 
   await expect(year).toHaveText('1997');
   await leaf.locator('.ns-close').click();
   await expect(entry).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Ekofisk and its deck in Rotterdam can be read or visited from either shore @gpu', async ({
+  page,
+}) => {
+  test.setTimeout(240000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await start(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const book = page.locator('.fn-book');
+  const oil = page.locator('.ground-oil');
+  const layers = page.locator('.ground-panel');
+  const read = book.locator('.fn-prose .fn-link');
+  const show = book.getByRole('button', { name: 'Show on globe' });
+  const back = book.getByRole('button', { name: 'Back', exact: true });
+  const state = () =>
+    page.evaluate(() => ({
+      view: window.__exploreView!.goal(),
+      time: window.__worldTime!.state(),
+      pin: window.__exploreLabels!.pinned(),
+    }));
+  const mark = page.locator('.oil-label.is-selected');
+  await layers.locator('summary').click();
+  await layers.getByRole('button', { name: 'Visit the North Sea in 1971' }).click();
+  await expect(mark).toContainText('357,000 Sm³', { timeout: 30000 });
+  await settle(page);
+  await expect(book).toBeHidden();
+  const startAt = await state();
+  await oil.locator('.oil-read').click();
+  const material = book.locator('[data-book=materials]');
+  const energy = book.locator('[data-book=energy]');
+  await expect(energy).toHaveAttribute('aria-pressed', 'true');
+  await expect(book.locator('.fn-result')).toContainText('357,000 Sm³');
+  await book.locator('[data-book=geography]').click();
+  await expect(mark).toContainText('56.54° N');
+  await material.click();
+  await expect(mark).toContainText('Gulftide');
+  expect(await state()).toEqual(startAt);
+  const slider = book.getByRole('slider');
+  await slider.press('ArrowRight');
+  await expect(book.locator('.fn-result')).toContainText('1972');
+  await expect(mark).toContainText('under construction');
+  await slider.press('End');
+  await expect(mark).toContainText('first oil 1974');
+  expect((await state()).time.day).toBe(dayFromIso('1974-07-01'));
+  // The world clock can also drive the notebook in reverse.
+  await page.evaluate((day) => window.__worldTime!.seek(day), dayFromIso('1973-03-15'));
+  await expect(slider).toHaveValue('1973');
+  await expect(mark).toContainText('under construction');
+  await slider.press('ArrowRight');
+  await energy.click();
+  await expect(book.locator('.fn-result')).toContainText('2,014,000 Sm³');
+  await material.click();
+  await page.evaluate(() =>
+    window.__wanderView!.go({
+      ...window.__exploreView!.goal(),
+      lon: 3.8,
+      lat: 56.1,
+      viewKm: 2540,
+      heading: 8,
+    }),
+  );
+  await settle(page);
+  const origin = await state();
+  await read.focus();
+  const scroll = book.locator('.fn-scroll');
+  const passage = await scroll.evaluate((el) => {
+    el.scrollTop = 100;
+    return el.scrollTop;
+  });
+  expect(passage).toBeGreaterThan(0);
+  await page.keyboard.press('Enter');
+  await expect(book.getByRole('heading')).toHaveText('The missing deck');
+  expect(await state()).toEqual(origin);
+  await show.click();
+  await expect.poll(async () => (await state()).view.lon).toBeCloseTo(4.48);
+  expect((await state()).time.day).toBe(dayFromIso('1973-07-01'));
+  await back.click();
+  await expect(material).toHaveAttribute('aria-pressed', 'true');
+  await expect(mark).toContainText('first oil 1974');
+  expect(await state()).toEqual(origin);
+  expect(await scroll.evaluate((el) => el.scrollTop)).toBe(passage);
+  await book.locator('.fn-close').click();
+  await expect(oil.getByRole('combobox')).toHaveValue('fields/43506');
+  expect(await state()).toEqual(origin);
+  await oil.locator('.oil-close').click();
+
+  await layers.locator('summary').click();
+  await layers.getByRole('button', { name: 'Visit Rotterdam in 1973' }).click();
+  await expect.poll(async () => (await state()).view.lon).toBeCloseTo(4.48);
+  await expect(book).toBeHidden();
+  const port = await state();
+  await page.locator('.fn-tab').click();
+  await expect(book.getByRole('heading')).toHaveText('The missing deck');
+  await read.click();
+  await expect(book.getByRole('heading')).toHaveText('First oil at Ekofisk');
+  expect(await state()).toEqual(port);
+  await show.click();
+  await expect(slider).toHaveValue('1973');
+  expect((await state()).view.lon).toBeCloseTo(3.21854);
+  await back.click();
+  await expect(book.getByRole('heading')).toHaveText('The missing deck');
+  expect(await state()).toEqual(port);
+  await book.locator('.fn-close').click();
+  await expect(oil).toBeHidden();
   expect(errors).toEqual([]);
 });

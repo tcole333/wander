@@ -26,7 +26,8 @@
 import '../story/ui/tokens.css';
 import '../story/ui/walkUi.css';
 import type { WebGLRenderer } from 'three';
-import { byQid, type Note } from '../notebook/catalog';
+import type { OilPanel } from '../ground/oilPanel';
+import { byId, byQid, type Note } from '../notebook/catalog';
 import { FieldNotebook } from '../notebook/notebook';
 import type { WalkAudio } from '../audio/walkAudio';
 import type { ClockBorders } from '../borders/clockBorders';
@@ -162,6 +163,7 @@ export interface ExploreParts {
   opening?: Pick<Opening, 'qid' | 'day' | 'at' | 'precision' | 'class'>;
   /** Start the prototype in the shelf account when its release carries oil. */
   northSea?: boolean;
+  oil?: OilPanel;
   /** Where to find the events, or null for a globe without them. */
   events?: EventsSource | null;
   /**
@@ -197,6 +199,7 @@ export function startExplore({
   clock = worldClock,
   opening = openingForDive(),
   northSea = false,
+  oil,
   events: source = null,
   look,
   release,
@@ -307,9 +310,16 @@ export function startExplore({
     : null;
   // A scene in an account (a farm, a house) need not have its own entry in the event index.
   let scene: Note | undefined;
+  // A geographic comparison may name the port before a visit. It does not
+  // change the selected place, the date bookmark or the reading history.
+  let comparison: Note | undefined;
   function markScene(note?: Note) {
-    if (scene === note) return;
+    if (scene === note && !comparison) return;
     scene = note;
+    comparison = undefined;
+    drawScene(note);
+  }
+  function drawScene(note?: Note) {
     source?.marks.set(
       'notebook',
       note
@@ -320,13 +330,42 @@ export function startExplore({
               glyph: note.glyph,
               pace: note.pace,
               opacity: 1,
-              focal: true,
+              focal: note === scene,
+              soft: note.kind === 'port',
             },
           ]
         : [],
     );
   }
+  function visitNote(note: Note) {
+    const [lon, lat] = note.at;
+    travel({ lon, lat, viewKm: note.viewKm, heading: 0, tilt: 0 }, () => {
+      labels?.unpin();
+      trail.clear();
+      time.seek(note.day);
+      // A first visit from the index or the port may begin on a centuries-wide
+      // ruler. Keep finer spans intact. Reader changes never enter this path.
+      if ((note.kind === 'port' || note.kind === 'field') && time.spanDays > 20 * YEAR_DAYS)
+        time.zoomTo(20 * YEAR_DAYS);
+      if (note.kind === 'field' && oil) oil.selectEkofisk();
+      else {
+        oil?.tuck();
+        markScene(note.qid ? undefined : note);
+      }
+      if (note.qid) {
+        const span = { t0: note.day, t1: note.endDay };
+        // Keep the authored location until the index supplies its own mark.
+        events?.focus({
+          qid: note.qid,
+          span,
+          lock: { at: [lon, lat], cls: note.kind, soft: false },
+        });
+        labels?.pinEvent(note.qid, span);
+      }
+    });
+  }
   const snapshot = () => ({
+    oil: oil?.snapshot(),
     view: { ...control.current },
     time: clock.state(),
     focal: events?.focal,
@@ -341,7 +380,20 @@ export function startExplore({
           layer,
           renderer,
           reachChanged: onReach,
-          current: () => scene ?? (labels?.pinned ? byQid.get(labels.pinned) : undefined),
+          field: oil
+            ? {
+                selected: () => oil.field,
+                year: () => HISTORICAL.civil(clock.state().day).year,
+                seek: (year) => time.seek(HISTORICAL.day({ year, month: 7, day: 1 })),
+              }
+            : undefined,
+          current: () =>
+            scene ??
+            (labels?.pinned
+              ? byQid.get(labels.pinned)
+              : oil?.ekofisk
+                ? byId.get('ekofisk')
+                : undefined),
           snapshot,
           restore(place) {
             flight = arriving = visitOrigin = null;
@@ -350,29 +402,12 @@ export function startExplore({
             control.go(place.view, true);
             time.seek(place.time.day);
             time.zoomTo(place.time.spanDays);
+            oil?.restore(place.oil);
             markScene(place.scene);
             events.focus(place.focal ?? null);
             if (place.pinned && place.focal?.span) labels?.pinEvent(place.pinned, place.focal.span);
           },
-          visit(note) {
-            const [lon, lat] = note.at;
-            travel({ lon, lat, viewKm: note.viewKm, heading: 0, tilt: 0 }, () => {
-              labels?.unpin();
-              trail.clear();
-              time.seek(note.day);
-              markScene(note.qid ? undefined : note);
-              if (note.qid) {
-                const span = { t0: note.day, t1: note.endDay };
-                // Keep the authored location until the index supplies its own mark.
-                events.focus({
-                  qid: note.qid,
-                  span,
-                  lock: { at: [lon, lat], cls: note.kind, soft: false },
-                });
-                labels?.pinEvent(note.qid, span);
-              }
-            });
-          },
+          visit: visitNote,
         })
       : null;
   const labels: ExploreLabels | null =
@@ -388,9 +423,9 @@ export function startExplore({
             ? {
                 open: (note) => book.open(note),
                 reading: () => !book.element.hidden,
-                scene: () => scene,
+                scene: () => scene ?? comparison,
                 clear: () => markScene(),
-                hit: (x, y) => !!scene && source?.marks.hit(x, y) === 'note:' + scene.id,
+                hit: (x, y) => source?.marks.hit(x, y) === 'note:' + (scene ?? comparison)?.id,
               }
             : undefined,
           panels: () => [
@@ -402,6 +437,22 @@ export function startExplore({
           ],
         })
       : null;
+  if (oil && book)
+    oil.notes = {
+      read() {
+        labels?.unpin();
+        book.open(byId.get('ekofisk'));
+      },
+      select() {
+        labels?.unpin();
+        book.close();
+      },
+      port() {
+        book.close();
+        visitNote(byId.get('rotterdam-2-4-a-1973')!);
+      },
+      reader: () => (shelf ? undefined : book.reader),
+    };
   if (meanwhile) layer.append(meanwhile.element);
   if (labels) layer.prepend(labels.element);
   // First in the tab order: the Date and Years shown sliders, then the events.
@@ -623,6 +674,18 @@ export function startExplore({
             !inWindow({ t0: scene.day, t1: scene.endDay }, tapeWindow(clock.state()))))
       )
         markScene();
+      const port =
+        !scene &&
+        !events?.focal &&
+        oil?.ekofisk &&
+        book?.reader === 'geography' &&
+        HISTORICAL.civil(clock.state().day).year >= 1971
+          ? byId.get('rotterdam-2-4-a-1973')
+          : undefined;
+      if (port !== comparison) {
+        comparison = port;
+        drawScene(scene ?? port);
+      }
       if (dived && !left)
         meanwhile?.ask(frame, clock.state(), [control.current.lon, control.current.lat]);
     },
@@ -683,6 +746,7 @@ export function startExplore({
       keys = null;
       labels?.dispose();
       markScene();
+      if (oil) oil.notes = undefined;
       book?.dispose();
       look?.names?.avoid('plates', []);
       events?.dispose();

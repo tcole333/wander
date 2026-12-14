@@ -1,4 +1,9 @@
 import './oil.css';
+import { Quaternion, Vector3 } from 'three';
+import type { FrameContext } from '../scene/frameContext';
+import { dirOf } from '../story/effects/geo';
+import { structureFor, type ShelfReader } from './shelf';
+import { shelfModel } from './shelfModels';
 import type { SurfaceLook } from '../contract';
 import type { OilRelease } from '../data/release';
 import { overlaps, type Box } from '../explore/platePlacement';
@@ -12,17 +17,33 @@ import { oilAmount, oilMarks, output, type OilCatalog, type OilScale, type OilSe
 
 const visits = {
   countries: { label: 'Persian Gulf', id: 'IRN', year: 1973, lon: 52.2, lat: 28.7, viewKm: 2900 },
-  fields: { label: 'North Sea', id: '43506', year: 1971, lon: 3.2, lat: 57.3, viewKm: 1050 },
+  fields: { label: 'North Sea', id: '43506', year: 1971, lon: 3.2, lat: 55.1, viewKm: 2090 },
 };
 const scales = ['countries', 'fields'] as const;
+const pitch = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.2);
 const midyear = (year: number) => HISTORICAL.day({ year, month: 7, day: 1 });
 
 interface OilLabel extends MapLabel {
   title: string;
 }
 
+interface OilPlace {
+  scale: OilScale;
+  id: string;
+  tucked: boolean;
+}
+
 /** A register for one producer and the other drops in its unit of measure. */
 export class OilPanel {
+  notes?: { read(): void; port(): void; select(): void; reader(): ShelfReader | undefined };
+  readonly #read = button('oil-read', 'Open Ekofisk field notes', () => this.notes?.read());
+  readonly #port = button('ground-visit', 'Visit Rotterdam in 1973', () => {
+    this.layers.open = false;
+    this.notes?.port();
+  });
+  readonly #point = new Vector3();
+  #model?: ReturnType<typeof shelfModel>;
+  #reader?: ShelfReader;
   readonly group = el('fieldset');
   readonly panel = el('aside', 'ground-oil ground-frame wu-brass');
   readonly #toggle = el('input');
@@ -61,7 +82,10 @@ export class OilPanel {
     });
     const label = el('label');
     label.append(this.#toggle, 'Oil production');
-    this.group.append(el('legend', undefined, 'Resources through time'), label, this.#visits());
+    const visits = this.#visits();
+    this.group.append(el('legend', undefined, 'Resources through time'), label, visits);
+    this.#port.textContent = 'Rotterdam · 1973';
+    visits.append(this.#port);
 
     const sheet = el('div', 'ground-sheet');
     const head = el('div', 'oil-head');
@@ -73,6 +97,7 @@ export class OilPanel {
       const [scale, id] = this.#select.value.split('/') as [OilScale, string];
       this.#scale = scale;
       this.#id = id;
+      this.notes?.select();
       const row = this.#catalog![scale].find((s) => s.id === id)!;
       const year = this.#year ?? this.release.first;
       const outside = year < row.first || year >= row.first + row.values.length;
@@ -99,7 +124,12 @@ export class OilPanel {
     chart.append(this.#graph, this.#slider);
     this.#status.setAttribute('role', 'status');
     const register = el('div', 'oil-register');
-    register.append(this.#select, this.#unit, line, chart, this.#axis);
+    this.#read.hidden = true;
+    this.#read.append(
+      el('span', undefined, 'Oil before the platform?'),
+      el('em', undefined, 'Open field notes  ›'),
+    );
+    register.append(this.#select, this.#unit, line, chart, this.#axis, this.#read);
     sheet.append(head, this.#status, register, this.#visits());
     this.panel.append(sheet);
     this.panel.addEventListener('keydown', (e) => {
@@ -112,14 +142,13 @@ export class OilPanel {
   #visits(): HTMLElement {
     const links = el('div', 'oil-visits');
     for (const scale of scales) {
-      const { label, year, id, lon, lat, viewKm } = visits[scale];
-      const start = button('ground-visit', 'Visit the ' + label + ' in ' + year, () => {
-        this.#scale = scale;
-        this.#id = id;
-        this.#open();
-        this.#visit?.({ lon, lat, viewKm, tilt: 0, heading: 0 }, midyear(year), 20 * YEAR_DAYS);
-      });
-      start.textContent = label + ' · ' + year;
+      const { label, year } = visits[scale];
+      const start = button('ground-visit', 'Visit the ' + label + ' in ' + year, () =>
+        this.visit(scale),
+      );
+      start.textContent = (scale === 'fields' ? 'Ekofisk' : label) + ' · ' + year;
+      if (scale === 'fields')
+        start.setAttribute('aria-label', 'Visit the North Sea in 1971 · Ekofisk');
       links.append(start);
     }
     return links;
@@ -129,6 +158,47 @@ export class OilPanel {
     this.#visit = visit;
     this.#seek = seek;
     this.group.hidden = !visit;
+    this.#port.hidden = !this.notes;
+  }
+
+  visit(scale: OilScale): void {
+    const { year, id, lon, lat, viewKm } = visits[scale];
+    this.notes?.select();
+    this.restore({ scale, id, tucked: false });
+    this.#visit?.({ lon, lat, viewKm, tilt: 0, heading: 0 }, midyear(year), 20 * YEAR_DAYS);
+  }
+
+  get ekofisk() {
+    return (
+      this.#toggle.checked &&
+      !this.panel.hidden &&
+      this.#scale === 'fields' &&
+      this.#id === visits.fields.id
+    );
+  }
+
+  get field() {
+    return this.ekofisk && this.#current?.id === this.#id ? this.#current : undefined;
+  }
+
+  selectEkofisk(): void {
+    this.restore({ scale: 'fields', id: visits.fields.id, tucked: false });
+  }
+
+  snapshot(): OilPlace | undefined {
+    if (this.#toggle.checked)
+      return { scale: this.#scale, id: this.#id, tucked: !!this.panel.hidden };
+  }
+
+  restore(place?: OilPlace): void {
+    if (!place) {
+      if (this.#toggle.checked) this.#close();
+      return;
+    }
+    this.#scale = place.scale;
+    this.#id = place.id;
+    this.#open();
+    this.panel.hidden = place.tucked;
   }
 
   /** A visit elsewhere puts away the register. The production layer keeps its own switch. */
@@ -188,6 +258,8 @@ export class OilPanel {
   }
 
   #clear(): void {
+    this.#read.hidden = true;
+    this.#model?.removeFromParent();
     this.panel.hidden = true;
     this.#current = undefined;
     this.#year = undefined;
@@ -201,6 +273,9 @@ export class OilPanel {
     this.show(undefined, undefined);
     this.#toggle.checked = false;
     this.#clear();
+    this.#model?.geometry.dispose();
+    this.#model?.material.dispose();
+    this.#model = undefined;
   }
 
   #chart(row: OilSeries, rows: OilSeries[]): void {
@@ -233,11 +308,36 @@ export class OilPanel {
     );
   }
 
-  update(year: number): void {
+  update(year: number, frame: FrameContext, km: number): void {
     if (!this.#toggle.checked || !this.#catalog) return;
     const rows = this.#catalog[this.#scale];
-    if (this.#current?.id === this.#id && this.#year === year) return;
+    const reader = this.ekofisk ? this.notes?.reader() : undefined;
+    const model = reader === 'materials' && structureFor('Ekofisk', year);
+    if (model && frame.globe) {
+      if (!this.#model) {
+        this.#model = shelfModel(model.model);
+        dirOf(rows.find((row) => row.id === this.#id)!.at, this.#point);
+      }
+      const cast = this.#model;
+      if (cast.parent !== frame.globe) frame.globe.add(cast);
+      const px =
+        (-cast.position.copy(this.#point).applyMatrix4(frame.toView).z * 2 * frame.tanHalf) /
+        frame.viewport.height;
+      cast.visible =
+        frame.camera.dot(this.#point) - 1 >= 0.048 * frame.camera.distanceTo(this.#point);
+      cast.scale.setScalar(px * Math.max(32, Math.min(124, 88 * Math.sqrt(2050 / km))));
+      cast.quaternion.setFromRotationMatrix(frame.toView).invert();
+      // The drop marks the field. Keep the waterline above its rim.
+      cast.position
+        .set(0, 23 * px, 0)
+        .applyQuaternion(cast.quaternion)
+        .add(this.#point);
+      cast.quaternion.multiply(pitch);
+    } else this.#model?.removeFromParent();
+    if (this.#current?.id === this.#id && this.#year === year && reader === this.#reader) return;
+    this.#reader = reader;
     const row = rows.find((s) => s.id === this.#id)!;
+    this.#read.hidden = !this.notes || row.id !== visits.fields.id;
     if (row !== this.#current) this.#chart(row, rows);
     this.#year = year;
     const amount = oilAmount(output(row, year), this.#scale);
@@ -266,11 +366,18 @@ export class OilPanel {
       const title = series.name + ' · ' + oilAmount(amount, this.#scale) + ' · ' + year;
       label.title = title;
       label.classList.toggle('is-selected', series === row);
-      label.replaceChildren(
-        series.name,
-        el('span', undefined, oilAmount(amount, this.#scale, true)),
-      );
-      this.#labels.set(mark.id, { label, title });
+      const caption =
+        reader === 'geography'
+          ? series.at[1].toFixed(2) + '° N'
+          : reader === 'materials' && series === row
+            ? model
+              ? '2/4 A · first oil 1974'
+              : year === 1971
+                ? 'Gulftide · test oil'
+                : '2/4 A · under construction'
+            : oilAmount(amount, this.#scale, true);
+      label.replaceChildren(series.name, el('span', undefined, caption));
+      this.#labels.set(mark.id, { label, title, below: !!model && series === row });
     }
     for (const { label } of previous.values()) label.remove();
     if (!producers.length) this.look.names?.avoid('oil', []);
@@ -278,7 +385,16 @@ export class OilPanel {
 
   place(width: number, height: number): void {
     if (this.#labels.size)
-      placeLabels(this.look, 'oil', this.#labels, width, height, this.layers.open, 8);
+      placeLabels(
+        this.look,
+        'oil',
+        this.#labels,
+        width,
+        height,
+        this.layers.open,
+        8,
+        width <= 800 && this.ekofisk ? this.panel.getBoundingClientRect().bottom : undefined,
+      );
   }
 
   intersects(box: Box): boolean {
@@ -289,6 +405,8 @@ export class OilPanel {
 
   pick(id: string | null): void {
     if (!id || !this.#labels.has(id)) return;
+    if (this.ekofisk && id === 'oil/' + this.#id && this.notes) return this.notes.read();
+    this.notes?.select();
     this.#id = id.slice('oil/'.length);
     if (this.panel.hidden) this.#open();
   }

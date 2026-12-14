@@ -10,6 +10,8 @@ import type { GroundPlace, LocalName } from './places';
 
 export interface MapLabel {
   label: HTMLElement;
+  /** Leave the waterline and the casting above the mark clear. */
+  below?: boolean;
   box?: Box;
 }
 
@@ -20,8 +22,13 @@ interface Entry extends MapLabel {
 
 // In a cluster, a name can still sit alongside its seal with its top or bottom
 // edge level with the centre. Try those positions only if all four sides fail.
-function nameBoxes(mark: PlacedMark, size: { width: number; height: number }): Box[] {
+function nameBoxes(
+  mark: PlacedMark,
+  size: { width: number; height: number },
+  below?: boolean,
+): Box[] {
   const anchor = { x: mark.x, y: mark.y, gap: mark.rPx + 5 };
+  if (below) return [plateBox(anchor, size, 'below')];
   const boxes = SIDES.map((side) => plateBox(anchor, size, side));
   for (const side of ['right', 'left'] as const) {
     const b = plateBox(anchor, size, side);
@@ -202,6 +209,7 @@ export function placeLabels(
   height: number,
   open: boolean,
   limit = Infinity,
+  panelBottom = 390,
 ): void {
   const marks = look.marks?.placed() ?? [];
   const obstacles: Box[] = marks.map(({ x, y, rPx: r }) => ({
@@ -213,14 +221,18 @@ export function placeLabels(
   const placed: Box[] = [];
   // Keep the ruler, page mark and the right-hand panels clear.
   obstacles.push({ left: 0, top: 0, right: 340, bottom: 118 });
-  obstacles.push({ left: width - 370, top: 0, right: width, bottom: open ? height : 390 });
+  obstacles.push({ left: width - 370, top: 0, right: width, bottom: open ? height : panelBottom });
   obstacles.push({ left: width - 370, top: height - 240, right: width, bottom: height });
   for (const [id, entry] of entries) {
     const { label } = entry;
     const mark = marks.find((p) => p.id === id);
     const box =
       mark && mark.alpha > 0.3 && placed.length < limit
-        ? nameBoxes(mark, { width: label.offsetWidth, height: label.offsetHeight }).find(
+        ? nameBoxes(
+            mark,
+            { width: label.offsetWidth, height: label.offsetHeight },
+            entry.below,
+          ).find(
             (b) =>
               b.left > 12 &&
               b.right < width - 12 &&
