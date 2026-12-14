@@ -1,4 +1,5 @@
 import { saltInlay, siteLeader } from 'virtual:encounters';
+import { sound } from 'virtual:sound';
 import { growingPlace } from 'virtual:growth';
 import { castStudy } from 'virtual:casts';
 import * as T from 'three';
@@ -576,10 +577,12 @@ export function study({ renderer, museum, look }) {
   const kind = new URLSearchParams(location.search).get('study') || 'lamp';
   // Use the globe's water-level setting for the canoe and port. Otherwise the hull
   // follows the relief of the seabed, which slopes steeply off Guam.
-  if (kind === 'sakman' || kind === 'harbor') look.params.bathymetry = false;
+  const regional = kind === 'sound';
+  if (regional || kind === 'sakman' || kind === 'harbor') look.params.bathymetry = false;
   const designs = { lamp: lantern, wheel: waterwheel };
-  const changing =
-    kind === 'harbor' || kind === 'town'
+  const changing = regional
+    ? sound({ workshop, metal, oakGrain, stipple }, batch)
+    : kind === 'harbor' || kind === 'town'
       ? growingPlace(kind, { workshop, metal, oakGrain, stipple }, batch)
       : null;
   const model =
@@ -644,8 +647,10 @@ export function study({ renderer, museum, look }) {
   if (glass) glass.visible = false;
   proxy.overrideMaterial = new T.MeshDepthMaterial({ side: T.DoubleSide });
   const lampView = new T.OrthographicCamera(-1.16, 1.16, 1.16, -1.16, 0.1, 6);
-  const depth = new T.WebGLRenderTarget(512, 512, {
-    depthTexture: new T.DepthTexture(512, 512, T.UnsignedIntType),
+  // The six sites share one wider patch, with finer contact shadows in local units.
+  const size = regional ? 2048 : 512;
+  const depth = new T.WebGLRenderTarget(size, size, {
+    depthTexture: new T.DepthTexture(size, size, T.UnsignedIntType),
   });
   const fromGlobe = new T.Matrix4(),
     fromLamp = new T.Matrix4(),
@@ -671,8 +676,8 @@ export function study({ renderer, museum, look }) {
       float localShade=0.;
       for(int k=0;k<13;k++){
         float a=float(k)*2.4;
-        vec2 edge=vec2(cos(a),sin(a))*.005*sqrt(float(k)/12.);
-        localShade+=smoothstep(.002,.006,ls.z-texture(localDepth,ls.xy+edge).r);
+        vec2 edge=vec2(cos(a),sin(a))*${regional ? '.0011' : '.005'}*sqrt(float(k)/12.);
+        localShade+=smoothstep(${regional ? '.00016,.0006' : '.002,.006'},ls.z-texture(localDepth,ls.xy+edge).r);
       }
       outgoingLight*=(1.-localShade*(.49/13.));
       #include <opaque_fragment>`,
@@ -702,13 +707,13 @@ export function study({ renderer, museum, look }) {
       if(dot(q,q)<14.0){
         vec3 s=(studyShadow*vec4(q,1.)).xyz*.5+.5;
         float shade=0.;
-        float blur=.007+min(.024,.018*length(q));
+        float blur=${regional ? '.0013' : '.007+min(.024,.018*length(q))'};
         for(int j=0;j<24;j++){
           float phi=float(j)*2.399963;
           vec2 offset=vec2(sin(phi),cos(phi))*sqrt((float(j)+.5)/24.);
           vec2 uv=s.xy+offset*blur;
           float d=texture(studyDepth,uv).r;
-          if(s.z<1.0 && all(lessThan(abs(uv-.5),vec2(.499)))) shade+=smoothstep(.0002,.0018,s.z-d);
+          if(s.z<1.0 && all(lessThan(abs(uv-.5),vec2(.499)))) shade+=smoothstep(${regional ? '.00005,.00024' : '.0002,.0018'},s.z-d);
         }
         float contact=${contact};
         outgoingLight*=(1.-.68*shade/24.)*(1.-.68*contact);
@@ -750,8 +755,10 @@ export function study({ renderer, museum, look }) {
     fromGlobe.copy(anchor.matrix).invert();
   };
   window.__studyStatus = status;
+  if (regional) changing.start();
   return (camera, view) => {
-    anchor.visible = active && view.viewKm < (kind === 'salt' ? 2500 : 1600);
+    anchor.visible = active && view.viewKm < (regional ? 760 : kind === 'salt' ? 2500 : 1600);
+    if (!anchor.visible && regional) changing.hide();
     enabled.value = anchor.visible ? 1 : 0;
     if (!anchor.visible) return;
     anchor.updateWorldMatrix(true, true);
@@ -778,6 +785,10 @@ export function study({ renderer, museum, look }) {
       const p = v(x, y, z).applyMatrix4(anchor.matrixWorld).project(camera);
       return [Math.round(((1 + p.x) * innerWidth) / 2), Math.round(((1 - p.y) * innerHeight) / 2)];
     };
+    if (regional) {
+      changing.project(screen, status, view);
+      return;
+    }
     status.foot = screen(0, 0, 0);
     status.tip = screen(0, bounds.max.y, 0);
     window.__studyBounds = () => {

@@ -9,10 +9,14 @@ const { createServer } = await import(pathToFileURL(require.resolve('vite')));
 const { startDataServer } = await import(pathToFileURL(resolve('scripts/dataServer.ts')));
 const { dayFromHistorical } = await import(pathToFileURL(resolve('src/story/dates.ts')));
 const args = process.argv.slice(2),
-  live = !args.length;
+  region = args.includes('--sound'),
+  live = !args.length || (region && args.length === 1);
 if (!live && !args.some((arg) => ['--stills', '--film'].includes(arg)))
-  throw Error('Use --stills or --film, optionally followed by harbor or town');
-const output = resolve(process.env.WANDER_STUDY_OUTPUT || '../build/miniatures/growth');
+  throw Error('Use --stills or --film with --sound, harbor or town');
+const output = resolve(
+  process.env.WANDER_STUDY_OUTPUT ||
+    (region ? '../build/miniatures/sound' : '../build/miniatures/growth'),
+);
 const data = await startDataServer({ profile: 'global', repo: resolve('..'), port: 0 });
 const urlFor = (kind) =>
   '/prototype.html?ui=0&data=' +
@@ -22,15 +26,17 @@ const urlFor = (kind) =>
   (live ? '&live=1' : '');
 const server = await createServer({
   logLevel: 'error',
-  server: { host: '127.0.0.1', port: live ? 5187 : 0, open: false, hmr: false },
+  server: { host: '127.0.0.1', port: region ? 5188 : live ? 5187 : 0, open: false, hmr: false },
   plugins: [
     studyPlugin,
     {
       name: 'study-links',
       configureServer(s) {
         s.middlewares.use((req, res, next) => {
-          if (['/', '/harbor', '/town'].includes(req.url)) {
-            res.writeHead(302, { Location: urlFor(req.url === '/town' ? 'town' : 'harbor') });
+          if (['/', '/harbor', '/town', '/sound'].includes(req.url)) {
+            res.writeHead(302, {
+              Location: urlFor(req.url === '/' ? (region ? 'sound' : 'harbor') : req.url.slice(1)),
+            });
             res.end();
           } else next();
         });
@@ -73,7 +79,12 @@ try {
         ? r.continue()
         : r.abort(),
     );
-    for (const [kind, info] of Object.entries(subjects)) {
+    if (region) {
+      const { captureSound } = await import('./sound-capture.mjs');
+      await page.goto(new URL(urlFor('sound'), host).href);
+      await captureSound(page, output, args);
+    }
+    for (const [kind, info] of Object.entries(region ? {} : subjects)) {
       if ((args.includes('harbor') || args.includes('town')) && !args.includes(kind)) continue;
       const day = (year) => dayFromHistorical({ year, month: 6, day: 1 });
       await page.goto(new URL(urlFor(kind), host).href);

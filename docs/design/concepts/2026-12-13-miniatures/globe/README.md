@@ -1,6 +1,6 @@
 # Miniatures on the globe
 
-[Two places through time](growth.md) · [A journey, a battle and a sacred place](encounters.md) · [Scale and reuse study](scale/README.md) · [Four more models](four.jpg) · [Matched views](comparison.jpg) · [All sixteen placements](sixteen.jpg) · [Plate I](../README.md) · [Plate II](../plate-ii.md) · [Plate III](../plate-iii.md) · [Plate IV](../plate-iv.md)
+[Six places around Øresund](sound.md) · [Two places through time](growth.md) · [A journey, a battle and a sacred place](encounters.md) · [Scale and reuse study](scale/README.md) · [Four more models](four.jpg) · [Matched views](comparison.jpg) · [All sixteen placements](sixteen.jpg) · [Plate I](../README.md) · [Plate II](../plate-ii.md) · [Plate III](../plate-iii.md) · [Plate IV](../plate-iv.md)
 
 Use the engraved mark at a distance. Give a selected object volume when its height, openings
 or moving parts tell the visitor something. Keep an event symbol close to the surface. A
