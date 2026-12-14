@@ -9,6 +9,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ekofiskModel } from './ekofisk';
 
 type Point = [number, number, number];
 const brass = 0xe4aa52;
@@ -22,6 +23,7 @@ const garnet = 0xb62d28;
  * The open space under the deck distinguishes the supports at reading distance.
  */
 export function shelfModel(type: 'jacket' | 'fixed' | 'shaft' | 'ship') {
+  if (type === 'jacket') return ekofiskModel();
   const pieces: BufferGeometry[] = [];
   function place(g: BufferGeometry, color: number, x: number, y: number, z: number) {
     const tint = new Color(color);
@@ -72,23 +74,13 @@ export function shelfModel(type: 'jacket' | 'fixed' | 'shaft' | 'ship') {
         column(x, z, 28, 7, 4, 6, bronze);
         for (const y of [1, 6, 17]) column(x, z, y, 1.8, 7 - y / 14, 7 - y / 14, gilt);
       }
-    } else {
-      for (const z of [-9, 9]) {
-        for (const sign of [-1, 1]) {
-          bar([23 * sign, 0, z], [18 * sign, 35, z], 3.7, z > 0 ? gilt : bronze);
-          bar([22 * sign, 2, z], [-20 * sign, 18, z], 2, brass);
-          bar([20 * sign, 18, z], [-18 * sign, 34, z], 2, brass);
-        }
-        block(0, 18, z, 42, 2.4, 3, brass);
-        block(0, 1.5, z, 49, 3, 4, gilt);
-      }
     }
     block(0, 34, 0, 67, 3, 27, gilt);
     block(0, 40, 0, 65, 10, 26, inlay);
     for (let x = -30; x <= 30; x += 6) block(x, 40, 0, 3.2, 10, 28, brass);
     block(0, 39, 0, 70, 1.8, 29, gilt);
     block(0, 46, 0, 72, 4, 32, brass);
-    for (const x of [-21, 21]) block(x, 44, type === 'jacket' ? 16 : -16, 18, 3, 3, garnet);
+    for (const x of [-21, 21]) block(x, 44, -16, 18, 3, 3, garnet);
   }
 
   function ship() {

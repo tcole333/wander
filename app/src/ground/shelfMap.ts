@@ -226,7 +226,9 @@ export class ShelfMap {
               (field.name === 'Åsgard' ? '240–300' : structure.depth) +
               ' m'
             : field.name === 'Ekofisk'
-              ? 'Test production'
+              ? state.year === 1971
+                ? 'Test production'
+                : '2/4 A under construction'
               : 'Oil field'
           : shelfQuantity(amount) + ' million Sm³';
       site.size =
@@ -417,8 +419,11 @@ export class ShelfMap {
           sprite.position.set((2 * cx) / w - 1, 1 - (2 * cy) / h, z).applyMatrix4(this.#inverse);
           const px = -this.#v.copy(sprite.position).applyMatrix4(frame.toView).z * units;
           sprite.scale.set(bw * px, bh * px, 1);
-          const bend = edge - side * 24;
-          linePoint(count * 4, x, y, z);
+          // Leave the open lattice legible. Start the leader beside the
+          // waterline, on the same side of the casting as the inscription.
+          const foot = model?.visible ? (0.38 * model.scale.x) / px : 0;
+          const bend = edge - side * Math.min(24, (Math.abs(edge - x) - foot) / 2);
+          linePoint(count * 4, x + side * foot, y, z);
           linePoint(count * 4 + 1, bend, cy, z);
           linePoint(count * 4 + 2, bend, cy, z);
           linePoint(count * 4 + 3, edge, cy, z);

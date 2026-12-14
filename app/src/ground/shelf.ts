@@ -43,7 +43,7 @@ export const structures = [
     depth: 74,
     model: 'jacket',
     type: 'Steel lattice',
-    text: 'The steel legs of Ekofisk 2/4 A stand in 74 m of water. Test production began here in 1971.',
+    text: 'The legs of Ekofisk 2/4 A stand in 74 m of water. The field yields test oil in 1971. This platform first produces in 1974.',
   },
   {
     name: 'Statfjord',
