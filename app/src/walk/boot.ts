@@ -339,6 +339,25 @@ async function assemble(
   // dive would keep all its UI and images.
   let mode: Mode | null = null;
   let story: StoryParts | null = null;
+  const zoomRelief = (km: number) =>
+    cameraParams.reliefByZoom
+      ? reliefForWidth(km, cameraParams.reliefNear, cameraParams.reliefFar)
+      : undefined;
+  control.zoomAt = (x, y) => {
+    if (!mode || story) return null;
+    // A pixel at world scale can be tens of kilometres. Anywhere on a seal, hold its
+    // precise anchor, so even wheel coordinates rounded to whole pixels keep it in reach.
+    const id = look.marks?.hit(((x + 1) * innerWidth) / 2, ((1 - y) * innerHeight) / 2);
+    const seal = id && look.marks?.span(id);
+    return rig.zoomAt(
+      camera,
+      museum.globeMount,
+      seal ? (2 * seal.x0) / innerWidth - 1 : x,
+      seal ? 1 - (2 * seal.y0) / innerHeight : y,
+      (km) => relief(look.params, zoomRelief(km)),
+      cameraParams.faceCamera,
+    );
+  };
   const globeFrame = new FrameContext();
   const sound = hasLobby ? createWalkAudio() : null;
   if (sound) made.push(() => sound.dispose());
@@ -525,11 +544,11 @@ async function assemble(
     lobby?.update(dt, camera);
     for (const { effects } of prepared.values()) effects.background(mode === null);
     mode?.beforeCamera(now, dt);
-    control.step(now, dt);
     frameLens(dt);
+    control.step(now, dt);
     const current = control.current;
-    if (cameraParams.reliefByZoom) {
-      const k = reliefForWidth(current.viewKm, cameraParams.reliefNear, cameraParams.reliefFar);
+    const k = zoomRelief(current.viewKm);
+    if (k !== undefined) {
       look.params.kLand = k;
       look.params.kSea = k;
     }
@@ -770,11 +789,11 @@ function deepestLevel(layer: SurfaceLayer, lon: number, lat: number): number {
 }
 
 /** The relief the vertex shader draws, which the camera's clearance must clear. */
-function relief(params: Params): Relief {
+function relief(params: Params, k?: number): Relief {
   const flat = params.flatRelief === true;
   return {
-    kLand: flat ? 0 : Number(params.kLand),
-    kSeaEff: flat || params.bathymetry !== true ? 0 : Number(params.kSea),
+    kLand: flat ? 0 : (k ?? Number(params.kLand)),
+    kSeaEff: flat || params.bathymetry !== true ? 0 : (k ?? Number(params.kSea)),
   };
 }
 

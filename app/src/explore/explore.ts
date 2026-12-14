@@ -236,6 +236,7 @@ export function startExplore({
       ? new ExploreLabels({
           events,
           canvas,
+          onWheel: (event) => control.wheel(event),
           openings,
           panels: () => [
             ...ruler.panels,

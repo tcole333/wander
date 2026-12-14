@@ -73,6 +73,8 @@ export interface LabelsParts {
   events: LabelEvents;
   /** The globe's canvas, whose marks the pointer hovers and clicks. */
   canvas: HTMLElement;
+  /** Keep zooming the globe when a plate slides under the pointer. */
+  onWheel?: (event: WheelEvent) => void;
   /** The openings, whose lines their pinned plates carry. */
   openings: readonly Opening[];
   /** The panels the plates keep clear of, and the page's chrome, measured as they stand. */
@@ -231,7 +233,7 @@ export class ExploreLabels {
   #landed = false;
   #left = false;
 
-  constructor({ events, canvas, openings, panels, view = windowSize }: LabelsParts) {
+  constructor({ events, canvas, onWheel, openings, panels, view = windowSize }: LabelsParts) {
     this.#events = events;
     this.#canvas = canvas;
     this.#openings = new Map(openings.map((opening) => [qidNumber(opening.qid), opening]));
@@ -251,6 +253,11 @@ export class ExploreLabels {
       this.#hoverPlate.element,
       this.#pinPlate.element,
     );
+    if (onWheel)
+      this.element.addEventListener('wheel', onWheel, {
+        passive: false,
+        signal: this.#listeners.signal,
+      });
     this.#listen();
   }
 

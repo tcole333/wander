@@ -16,8 +16,8 @@ export interface ViewState {
 
 const DEG = Math.PI / 180;
 const KM_PER_DEG = (EARTH_RADIUS_KM * Math.PI) / 180;
-/** The farthest a drag takes the view center toward a pole. */
-const MAX_LAT = 85;
+/** The farthest a drag or a wheel gesture takes the view center toward a pole. */
+export const MAX_LAT = 85;
 
 export function wrap180(deg: number): number {
   return ((((deg + 180) % 360) + 360) % 360) - 180;
