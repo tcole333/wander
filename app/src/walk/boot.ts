@@ -63,6 +63,7 @@ import { ViewControl } from '../view/viewControl';
 import { drawnView, reliefForWidth, type ViewState } from '../view/viewState';
 import type { Choice, Mode } from './mode';
 import { EXPLORE_TITLE, EXPLORE_YEARS } from '../explore/copy';
+import { openingForDive } from '../explore/openings';
 import { startExplore } from '../explore/explore';
 
 /** The whole instrument: the widest view the zoom allows, where the view starts by default. */
@@ -390,6 +391,7 @@ async function assemble(
     if (choice.kind === 'explore') {
       if (!explore) throw new Error('the page has no Explore to begin');
       next = startExplore({
+        opening: openingForDive(location, choice.opening),
         root: host,
         canvas: renderer.domElement,
         chrome: [...(chrome?.parts ?? []), ...(ground?.chrome ?? [])],
@@ -547,11 +549,11 @@ async function assemble(
     const viewport = { width: innerWidth, height: innerHeight };
     streamer.update(camera, viewport, museum.globeMount);
     // A story's effects set the look's layers and ash, so the mode runs before the look's update.
+    globeFrame.place(camera, museum.globeMount, viewport);
     if (mode) {
-      globeFrame.place(camera, museum.globeMount, viewport);
       mode.afterPlace(globeFrame, now);
       ground?.update(globeFrame, drawn, now);
-    }
+    } else lobby?.place(globeFrame);
     look.update(now / 1000);
     museum.render(camera);
     mode?.ui(drawn, now);

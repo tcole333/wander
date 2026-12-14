@@ -1,7 +1,6 @@
 // Explore's words, shared by its plaque (lobby/plaques.ts), its failure plate (page/room.ts), its
-// plates (plateText.ts) and its events' listbox (labels.ts). The title and the listbox's name stand
-// in, and the plaque carries no blurb, until the owner writes them.
-export const EXPLORE_TITLE = 'All of History';
+// plates (plateText.ts) and its events' listbox (labels.ts).
+export const EXPLORE_TITLE = 'Explore the globe';
 export const EXPLORE_YEARS = '10,000 BCE – 2000';
 /** The listbox's accessible name: the events marked on the globe, one tab stop. */
 export const EVENTS_LIST = 'Events';

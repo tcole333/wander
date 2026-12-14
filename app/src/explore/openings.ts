@@ -64,12 +64,25 @@ export function openingsFromLock(lock: OpeningsLock): Opening[] {
 /** The bundled openings. */
 export const openings: readonly Opening[] = openingsFromLock(bundledLock);
 
+/** Previewing a place costs nothing. Only the dive adds it to recent openings. */
+export function previewOpening(page: { hostname: string; search: string } = location): Opening {
+  const pinned = openingRequested(page);
+  const recent = readRecent(() => localStorage);
+  const preferred = pinned ?? (recent.length === 0 ? 'Q191055' : null);
+  return (
+    openings.find((item) => item.qid === preferred) ?? chooseUnseen(openings, recent, Math.random)
+  );
+}
+
 /**
  * The opening a dive from `page` opens on: the one ?opening= pins there, on this machine, else one
  * the visitor has not seen lately (pickOpening).
  */
-export function openingForDive(page: { hostname: string; search: string } = location): Opening {
-  return pickOpening(openings, { pinned: openingRequested(page) });
+export function openingForDive(
+  page: { hostname: string; search: string } = location,
+  preview?: string,
+): Opening {
+  return pickOpening(openings, { pinned: openingRequested(page) ?? preview });
 }
 
 /**

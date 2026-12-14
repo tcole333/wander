@@ -11,7 +11,7 @@ import type { Story } from '../story/story';
 import type { ViewState } from '../view/viewState';
 
 /** A plaque's choice. */
-export type Choice = { kind: 'story'; story: Story } | { kind: 'explore' };
+export type Choice = { kind: 'story'; story: Story } | { kind: 'explore'; opening?: string };
 
 export type Unsubscribe = () => void;
 

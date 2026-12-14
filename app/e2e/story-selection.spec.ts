@@ -29,7 +29,7 @@ const JPEG = readFileSync(
 const TIMEOUT = 90_000;
 const expect = playwrightExpect.configure({ timeout: TIMEOUT });
 /** The lobby's plaques' titles, in order. */
-const LOBBY_TITLES = ['Tambora', 'Magellan–Elcano', 'All of History'];
+const LOBBY_TITLES = ['Explore the globe', 'Tambora', 'Magellan–Elcano'];
 
 // Fewer pixels for SwiftShader; the scrollable column still reaches every plaque.
 test.use({ viewport: { width: 640, height: 400 } });
@@ -84,7 +84,7 @@ for (const entry of ['production', 'dev'] as const) {
       await page.keyboard.press('Shift');
     }
     await phase(page, 'idle');
-    // The fixture's release names its event index, so Explore's plaque stands last.
+    // The fixture's release names its event index, so Explore's plaque stands first.
     await expect(page.locator('.lobby-title')).toHaveText(LOBBY_TITLES);
     await expect(tambora).toBeVisible();
     await expect(magellan).toBeVisible();
