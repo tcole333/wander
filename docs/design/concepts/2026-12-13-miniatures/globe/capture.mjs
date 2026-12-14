@@ -15,7 +15,7 @@ const { startDataServer } = await import(pathToFileURL(resolve('scripts/dataServ
 const { dayFromHistorical } = await import(pathToFileURL(resolve('src/story/dates.ts')));
 const views = JSON.parse(readFileSync(resolve(root, 'views.json'), 'utf8'));
 const args = process.argv.slice(2);
-const requested = args.filter((n) => n !== '--orbit');
+const requested = args.filter((n) => n !== '--orbit' && n !== '--glb');
 for (const name of requested)
   if (!views.some((v) => v.name === name)) throw Error('No view named ' + name);
 
@@ -23,9 +23,12 @@ const studyPlugin = {
   name: 'wander-miniature-study',
   enforce: 'pre',
   resolveId(id) {
+    if (id === 'virtual:casts') return resolve('src/walk/casts.js');
     if (id === 'virtual:miniatures') return resolve('src/walk/localMiniature.js');
   },
   load(id) {
+    if (id === resolve('src/walk/casts.js'))
+      return readFileSync(resolve(root, 'casts.mjs'), 'utf8');
     if (id === resolve('src/walk/localMiniature.js'))
       return readFileSync(resolve(root, 'models.mjs'), 'utf8');
   },
@@ -137,7 +140,7 @@ try {
   let prev;
 
   for (const scene of views) {
-    const { name, view, year, model } = scene;
+    const { name, view, year, model, month = 6, day = 1 } = scene;
     if (requested.length && !requested.includes(name)) continue;
     if (prev !== model.type) {
       await page.goto(
@@ -161,9 +164,15 @@ try {
         }),
       );
 
+      if (args.includes('--glb')) {
+        const bytes = await page.evaluate(() => window.__exportCast());
+        const target = resolve(dir, model.type + '.glb');
+        writeFileSync(target, Buffer.from(bytes, 'base64'));
+        console.log('Round-trip verified', target);
+      }
       prev = model.type;
     }
-    const date = dayFromHistorical({ year, month: 6, day: 1 });
+    const date = dayFromHistorical({ year, month, day });
     await page.evaluate(
       ({ view, date, model }) => {
         const [lon, lat, viewKm, tilt, heading] = view;
@@ -185,9 +194,11 @@ try {
       { timeout: 65000 },
     );
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(650);
+    await page.waitForTimeout(400);
+    await page.evaluate(() => window.__seatModel());
+    await page.waitForTimeout(300);
     const meta = await page.evaluate(() => ({
-      object: window.__studyStatus,
+      object: { ...window.__studyStatus, box: window.__studyBounds() },
       view: window.__proto.stats().view,
     }));
     console.log(name, meta);
@@ -195,7 +206,7 @@ try {
     await page.screenshot({ path: resolve(dir, name + '.jpg'), quality: 97, type: 'jpeg' });
     await page.screenshot({
       path: resolve(dir, name + '-detail.png'),
-      clip: { x: 445, y: 145, width: 560, height: 500 },
+      clip: { x: 412, y: 140, width: 640, height: 520 },
     });
     await page.evaluate(() => window.__mountStudy(null));
     await page.waitForTimeout(350);
@@ -205,7 +216,10 @@ try {
     await page.screenshot({ path: resolve(dir, name + '-bare.jpg'), quality: 97, type: 'jpeg' });
 
     if (args.includes('--orbit') && scene.orbit) {
-      await page.evaluate((m) => window.__mountStudy(m), model);
+      await page.evaluate((m) => {
+        window.__mountStudy(m);
+        window.__seatModel();
+      }, model);
       await record(page, scene);
     }
     if (errors.length) throw Error(errors.join('\n'));

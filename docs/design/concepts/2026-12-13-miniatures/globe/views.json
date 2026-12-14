@@ -3,19 +3,34 @@
     "name": "coast",
     "view": [-4.68, 48.5, 530, 35, 0],
     "year": 1895,
-    "model": { "type": "lamp", "at": [-4.67, 48.4], "scale": 48, "alt": 115 }
+    "model": {
+      "type": "lamp",
+      "at": [-4.67, 48.4],
+      "scale": 48,
+      "alt": 115
+    }
   },
   {
     "name": "coast-west",
     "view": [-4.68, 48.5, 318, 63, -27],
     "year": 1895,
-    "model": { "type": "lamp", "at": [-4.67, 48.4], "scale": 48, "alt": 115 }
+    "model": {
+      "type": "lamp",
+      "at": [-4.67, 48.4],
+      "scale": 48,
+      "alt": 115
+    }
   },
   {
     "name": "coast-near",
     "view": [-4.67, 48.54, 334, 57, 8],
     "year": 1895,
-    "model": { "type": "lamp", "at": [-4.67, 48.4], "scale": 48, "alt": 115 },
+    "model": {
+      "type": "lamp",
+      "at": [-4.67, 48.4],
+      "scale": 48,
+      "alt": 115
+    },
     "orbit": [
       [-4.67, 48.57, 272, 62, -24],
       [-4.67, 48.55, 378, 52, 17]
@@ -25,13 +40,25 @@
     "name": "wheel",
     "view": [-1.05, 53.15, 496, 32, 0],
     "year": 1780,
-    "model": { "type": "wheel", "at": [-1.05, 53], "scale": 44, "alt": 170, "spin": -29 }
+    "model": {
+      "type": "wheel",
+      "at": [-1.05, 53],
+      "scale": 44,
+      "alt": 170,
+      "spin": -29
+    }
   },
   {
     "name": "wheel-near",
     "view": [-1.05, 53.15, 334, 57, 0],
     "year": 1780,
-    "model": { "type": "wheel", "at": [-1.05, 53], "scale": 44, "alt": 170, "spin": -29 },
+    "model": {
+      "type": "wheel",
+      "at": [-1.05, 53],
+      "scale": 44,
+      "alt": 170,
+      "spin": -29
+    },
     "orbit": [
       [-1.05, 53.15, 276, 62, -13],
       [-1.05, 53.15, 430, 48, 22]
@@ -41,6 +68,184 @@
     "name": "wheel-detail",
     "view": [-1.05, 53.15, 274, 64, -15],
     "year": 1780,
-    "model": { "type": "wheel", "at": [-1.05, 53], "scale": 44, "alt": 170, "spin": -29 }
+    "model": {
+      "type": "wheel",
+      "at": [-1.05, 53],
+      "scale": 44,
+      "alt": 170,
+      "spin": -29
+    }
+  },
+  {
+    "name": "engine",
+    "year": 1869,
+    "month": 5,
+    "day": 10,
+    "view": [-121.065, 38.91, 740, 38, 2],
+    "model": {
+      "type": "engine",
+      "at": [-121.065, 38.83],
+      "scale": 54,
+      "spin": 27
+    }
+  },
+  {
+    "name": "engine-near",
+    "year": 1869,
+    "month": 5,
+    "day": 10,
+    "view": [-121.065, 38.91, 311, 61, -4],
+    "model": {
+      "type": "engine",
+      "at": [-121.065, 38.83],
+      "scale": 54,
+      "spin": 27
+    },
+    "orbit": [
+      [-121.065, 38.91, 311, 56, -19],
+      [-121.065, 38.91, 311, 68, 22]
+    ]
+  },
+  {
+    "name": "engine-turn",
+    "year": 1869,
+    "month": 5,
+    "day": 10,
+    "view": [-121.065, 38.91, 228, 62, -23],
+    "model": {
+      "type": "engine",
+      "at": [-121.065, 38.83],
+      "scale": 54,
+      "spin": 27
+    }
+  },
+  {
+    "name": "sakman",
+    "year": 1521,
+    "month": 3,
+    "day": 6,
+    "view": [144.33, 13.33, 660, 38, 0],
+    "model": {
+      "type": "sakman",
+      "at": [144.22, 13.25],
+      "scale": 38,
+      "spin": -15
+    }
+  },
+  {
+    "name": "sakman-near",
+    "year": 1521,
+    "month": 3,
+    "day": 6,
+    "view": [144.28, 13.444, 284, 61, 4],
+    "model": {
+      "type": "sakman",
+      "at": [144.22, 13.25],
+      "scale": 38,
+      "spin": -15
+    },
+    "orbit": [
+      [144.28, 13.444, 284, 52, -18],
+      [144.28, 13.444, 284, 67, 31]
+    ]
+  },
+  {
+    "name": "sakman-turn",
+    "year": 1521,
+    "month": 3,
+    "day": 6,
+    "view": [144.3, 13.405, 215, 54, 34],
+    "model": {
+      "type": "sakman",
+      "at": [144.22, 13.25],
+      "scale": 38,
+      "spin": -15
+    }
+  },
+  {
+    "name": "pump",
+    "year": 1956,
+    "month": 6,
+    "day": 1,
+    "view": [-101.6, 32.14, 745, 47, 0],
+    "model": {
+      "type": "pump",
+      "at": [-101.6, 31.96],
+      "scale": 48,
+      "spin": -14
+    }
+  },
+  {
+    "name": "pump-near",
+    "year": 1956,
+    "month": 6,
+    "day": 1,
+    "view": [-101.6, 32.24, 307, 62, 1],
+    "model": {
+      "type": "pump",
+      "at": [-101.6, 31.96],
+      "scale": 48,
+      "spin": -14
+    },
+    "orbit": [
+      [-101.6, 32.24, 307, 52, -39],
+      [-101.6, 32.24, 307, 66, 16]
+    ]
+  },
+  {
+    "name": "pump-turn",
+    "year": 1956,
+    "month": 6,
+    "day": 1,
+    "view": [-101.69, 32.12, 248, 59, -38],
+    "model": {
+      "type": "pump",
+      "at": [-101.6, 31.96],
+      "scale": 48,
+      "spin": -14
+    }
+  },
+  {
+    "name": "caravan",
+    "year": 1610,
+    "month": 6,
+    "day": 1,
+    "view": [-4.65, 22.8, 930, 37, 3],
+    "model": {
+      "type": "caravan",
+      "at": [-4.65, 22.6],
+      "scale": 61,
+      "spin": -14
+    }
+  },
+  {
+    "name": "caravan-near",
+    "year": 1610,
+    "month": 6,
+    "day": 1,
+    "view": [-4.65, 22.75, 313, 66, 1],
+    "model": {
+      "type": "caravan",
+      "at": [-4.65, 22.6],
+      "scale": 61,
+      "spin": -14
+    },
+    "orbit": [
+      [-4.65, 22.75, 313, 57, -22],
+      [-4.65, 22.75, 313, 67, 15]
+    ]
+  },
+  {
+    "name": "caravan-turn",
+    "year": 1610,
+    "month": 6,
+    "day": 1,
+    "view": [-4.65, 22.75, 266, 58, -19],
+    "model": {
+      "type": "caravan",
+      "at": [-4.65, 22.6],
+      "scale": 61,
+      "spin": -14
+    }
   }
 ]

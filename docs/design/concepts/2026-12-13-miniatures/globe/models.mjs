@@ -1,3 +1,4 @@
+import { castStudy } from 'virtual:casts';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -432,6 +433,137 @@ function batch(model) {
   return result;
 }
 
+// Export the unscaled cast. All the lighting, the ground contact and the
+// extra shadow map belong to Wander. Keep the source's paint in the file.
+async function exportCast(model) {
+  const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const copy = model.clone(true);
+  const colorMaps = new Map();
+  for (const piece of copy.children) {
+    const m = (piece.material = piece.material.clone());
+    m.name = copy.name + ' · ' + m.color.getHexString();
+    // The study's tiling grain is linear. glTF base color uses sRGB.
+    if (m.map?.isDataTexture) {
+      const original = m.map;
+      if (!colorMaps.has(original)) {
+        const { width, height, data } = original.image;
+        const bytes = data.slice();
+        for (let i = 0; i < bytes.length; i++)
+          if (i % 4 !== 3) {
+            const c = bytes[i] / 255;
+            bytes[i] = Math.round(
+              255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055),
+            );
+          }
+        const texture = new T.DataTexture(bytes, width, height);
+        texture.colorSpace = T.SRGBColorSpace;
+        texture.wrapS = texture.wrapT = T.RepeatWrapping;
+        texture.magFilter = T.LinearFilter;
+        texture.minFilter = T.LinearMipmapLinearFilter;
+        colorMaps.set(original, texture);
+      }
+      m.map = colorMaps.get(original);
+    }
+    if (m.roughnessMap?.isDataTexture) {
+      const { width, height, data } = m.roughnessMap.image;
+      const bytes = data.slice();
+      for (let j = 2; j < bytes.length; j += 4) bytes[j] = 255;
+      m.roughnessMap = m.metalnessMap = new T.DataTexture(bytes, width, height);
+      m.roughnessMap.wrapS = m.roughnessMap.wrapT = T.RepeatWrapping;
+    }
+  }
+  const glb = await new GLTFExporter().parseAsync(copy, { binary: true });
+  const decoded = await new GLTFLoader().parseAsync(glb, '');
+  const triangleCount = (group) => {
+    let count = 0;
+    group.traverse((p) => {
+      if (p.isMesh) count += (p.geometry.index?.count ?? p.geometry.attributes.position.count) / 3;
+    });
+    return count;
+  };
+  if (triangleCount(decoded.scene) !== triangleCount(model)) throw Error('Incomplete GLB');
+  const url = await new Promise((done, fail) => {
+    const r = new FileReader();
+    r.onload = () => done(r.result);
+    r.onerror = fail;
+    r.readAsDataURL(new Blob([glb]));
+  });
+  return url.split(',')[1];
+}
+
+// Query the displaced mesh at a handful of contacts once the view has settled.
+// This readback belongs to the capture tool and never runs in a normal frame.
+function seat(renderer, globe, depthMaterial, anchor, feet) {
+  const n = 192;
+  const s = anchor.scale.x;
+  const view = new T.OrthographicCamera(-s, s, s, -s, 0.5 * s, 3.5 * s);
+  const normal = v(0, 1, 0).applyQuaternion(anchor.quaternion);
+  view.position.copy(anchor.position).addScaledVector(normal, 2 * s);
+  view.up.set(0, 0, -1).applyQuaternion(anchor.quaternion);
+  view.lookAt(anchor.position);
+  const material = depthMaterial.clone();
+  material.defines = { ...depthMaterial.defines };
+  material.side = T.DoubleSide;
+  material.colorWrite = true;
+  material.depthWrite = true;
+  material.onBeforeCompile = (shader, driver) => {
+    depthMaterial.onBeforeCompile(shader, driver);
+    shader.fragmentShader = `void main() {
+      float depth=gl_FragCoord.z*255.;
+      gl_FragColor=vec4(floor(depth)/255.,fract(depth),1.,1.);
+    }`;
+  };
+  const tile = new T.Mesh(globe.geometry, material);
+  tile.frustumCulled = false;
+  const patch = new T.Scene();
+  patch.add(tile);
+  const pixels = new Uint8Array(n * n * 4);
+  const buffer = new T.WebGLRenderTarget(n, n);
+  const prev = renderer.getRenderTarget();
+  try {
+    renderer.setRenderTarget(buffer);
+    renderer.clear();
+    renderer.render(patch, view);
+    renderer.readRenderTargetPixels(buffer, 0, 0, n, n, pixels);
+  } finally {
+    renderer.setRenderTarget(prev);
+    buffer.dispose();
+    material.dispose();
+  }
+  const ground = feet.map(([x, z]) => {
+    const i = 4 * (Math.floor(((1 + x) * n) / 2) + n * Math.floor(((1 - z) * n) / 2));
+    if (pixels[i + 2] !== 255)
+      throw Error(
+        'Missing height at ' +
+          [x, z] +
+          ' (' +
+          pixels.slice(i, i + 4) +
+          ') of ' +
+          pixels.filter((b, j) => j % 4 === 2 && b === 255).length +
+          ' on ' +
+          globe.geometry.instanceCount +
+          ' tiles',
+      );
+    return 1.5 - (3 * (pixels[i] + pixels[i + 1] / 255)) / 255;
+  });
+  const avg = (values) => values.reduce((a, b) => a + b, 0) / values.length;
+  const meanX = avg(feet.map((p) => p[0])),
+    meanY = avg(ground);
+  const slope =
+    avg(feet.map(([x], j) => (x - meanX) * (ground[j] - meanY))) /
+    avg(feet.map(([x]) => (x - meanX) ** 2));
+  const base = meanY - meanX * slope;
+  anchor.position.addScaledVector(normal, s * base);
+  anchor.rotateZ(Math.atan(slope));
+  const residuals = feet.map(([x], i) => ground[i] - base - x * slope);
+  return {
+    base: +base.toFixed(4),
+    pitch: +((Math.atan(slope) * 180) / Math.PI).toFixed(2),
+    maxGap: +Math.max(...residuals.map(Math.abs)).toFixed(4),
+  };
+}
+
 // The instrument lamp covers a whole globe. Give the study its own small shadow map,
 // looking from that same light. The receiver is the already displaced surface.
 export function study({ renderer, museum, look }) {
@@ -439,13 +571,53 @@ export function study({ renderer, museum, look }) {
   // Local +X east, +Y radial up and +Z south, before the optional turn about +Y.
   const anchor = new T.Group();
   museum.globeMount.add(anchor);
-  const wheel = new URLSearchParams(location.search).get('study') === 'wheel';
-  const model = batch(wheel ? waterwheel() : lantern());
+  const kind = new URLSearchParams(location.search).get('study') || 'lamp';
+  // Use the globe's water-level setting for the canoe. Otherwise the hull
+  // follows the relief of the seabed, which slopes steeply off Guam.
+  if (kind === 'sakman') look.params.bathymetry = false;
+  const designs = { lamp: lantern, wheel: waterwheel };
+  const model = batch(
+    designs[kind] ? designs[kind]() : castStudy(kind, { workshop, metal, oakGrain, stipple }),
+  );
+  const bounds = new T.Box3().setFromObject(model);
+  // Supports use the same local frame as the model. Sample across the wheelbase,
+  // the waterline, the two runners or the length of the train of camels.
+  const supports = {
+    engine: [-0.464, -0.29, -0.014, 0.36].flatMap((x) => [-0.144, 0.144].map((z) => [x, z])),
+    sakman: [
+      [-0.49, 0],
+      [0, 0],
+      [0.49, 0],
+      [-0.26, 0.38],
+      [0.18, 0.38],
+    ],
+    pump: [-0.46, -0.18, 0.18, 0.43].flatMap((x) => [-0.132, 0.132].map((z) => [x, z])),
+    caravan: [
+      [-0.62, 0],
+      [-0.43, 0],
+      [-0.09, 0],
+      [0.15, 0],
+      [0.54, 0],
+      [0.65, 0],
+    ],
+  };
+  const contact = {
+    lamp: '1.-smoothstep(.126,.225,length(q.xz))',
+    wheel: '1.-smoothstep(.018,.083,length(abs(q.xz)-vec2(.144,.224)))',
+    engine: '(1.-smoothstep(.01,.112,abs(abs(q.z)-.144)))*(1.-smoothstep(.39,.58,abs(q.x+.045)))',
+    pump: '(1.-smoothstep(.012,.055,abs(abs(q.z)-.132)))*(1.-smoothstep(.43,.53,abs(q.x)))',
+    sakman:
+      'max((1.-smoothstep(.03,.113,abs(q.z)))*(1.-smoothstep(.4,.62,abs(q.x))),(1.-smoothstep(.01,.048,abs(q.z-.38)))*(1.-smoothstep(.18,.32,abs(q.x+.04))))',
+    caravan:
+      '(1.-smoothstep(.008,.1,abs(q.z)))*(1.-smoothstep(.1,.24,min(abs(q.x+.51),min(abs(q.x-.03),abs(q.x-.59)))))',
+  }[kind];
   anchor.add(model);
+  window.__exportCast = () => exportCast(model);
   const proxy = new T.Scene(),
     cast = model.clone(true);
   proxy.add(cast);
-  if (!wheel) cast.getObjectByName('glass').visible = false;
+  const glass = cast.getObjectByName('glass');
+  if (glass) glass.visible = false;
   proxy.overrideMaterial = new T.MeshDepthMaterial({ side: T.DoubleSide });
   const lampView = new T.OrthographicCamera(-1.16, 1.16, 1.16, -1.16, 0.1, 6);
   const depth = new T.WebGLRenderTarget(512, 512, {
@@ -509,9 +681,9 @@ export function study({ renderer, museum, look }) {
           vec2 offset=vec2(sin(phi),cos(phi))*sqrt((float(j)+.5)/24.);
           vec2 uv=s.xy+offset*blur;
           float d=texture(studyDepth,uv).r;
-          if(all(lessThan(abs(uv-.5),vec2(.499)))) shade+=smoothstep(.0002,.0018,s.z-d);
+          if(s.z<1.0 && all(lessThan(abs(uv-.5),vec2(.499)))) shade+=smoothstep(.0002,.0018,s.z-d);
         }
-        float contact=${wheel ? '1.-smoothstep(.018,.083,length(abs(q.xz)-vec2(.144,.224)))' : '1.-smoothstep(.126,.225,length(q.xz))'};
+        float contact=${contact};
         outgoingLight*=(1.-.68*shade/24.)*(1.-.68*contact);
       }
     }
@@ -538,6 +710,13 @@ export function study({ renderer, museum, look }) {
     anchor.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(east, dir, north.negate()));
     anchor.rotateY((spin * PI) / 180);
     anchor.scale.setScalar(scale / 6371.0088);
+    anchor.updateMatrix();
+    fromGlobe.copy(anchor.matrix).invert();
+  };
+  window.__seatModel = () => {
+    if (!supports[kind]) return;
+    const globe = museum.globeMount.children.find((o) => o.material === look.material);
+    status.contact = seat(renderer, globe, look.depthMaterial, anchor, supports[kind]);
     anchor.updateMatrix();
     fromGlobe.copy(anchor.matrix).invert();
   };
@@ -570,7 +749,18 @@ export function study({ renderer, museum, look }) {
       return [Math.round(((1 + p.x) * innerWidth) / 2), Math.round(((1 - p.y) * innerHeight) / 2)];
     };
     status.foot = screen(0, 0, 0);
-    status.tip = screen(0, 0.892, 0);
+    status.tip = screen(0, bounds.max.y, 0);
+    window.__studyBounds = () => {
+      const box = new T.Box2();
+      for (const { geometry } of model.children) {
+        const p = geometry.attributes.position;
+        for (let i = 0; i < p.count; i += 12) {
+          const [x, y] = screen(p.getX(i), p.getY(i), p.getZ(i));
+          box.expandByPoint(new T.Vector2(x, y));
+        }
+      }
+      return [box.min.x, box.min.y, box.max.x, box.max.y];
+    };
     status.light = local.toArray().map((x) => Number(x.toFixed(2)));
   };
 }
