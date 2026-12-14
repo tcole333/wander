@@ -16,8 +16,8 @@
 // and Enter pins it. While the listbox has the focus a small plate at the top names it, so the
 // focus is seen even with no mark in view. A live region reads each pinned plate.
 //
-// At most two plates stand, the pinned one and the hovered one, each on the first side of its mark
-// that stays in view and clear of the other plate, the panels (the ruler, Meanwhile, the legend
+// At most two plates stand, the pinned one and the hovered one. The pin leaves other marks in
+// reach where it can. Both stay clear of the other plate, the panels (ruler, Meanwhile, legend
 // and the page's mark and sound knob), the listbox's name while it shows and the focal ember
 // (platePlacement.ts), taking each mark, as the arrow keys do, where the relief may lift it on
 // screen (MarkLayer.span). Plates, options and the live region are set in the label family
@@ -670,12 +670,20 @@ export class ExploreLabels {
       const flags = this.#events.event(pinnedMark.id)?.flags ?? 0;
       const text = pinnedText(words, qid, flags, this.#openings.get(qid));
       this.#pinPlate.set(text);
+      const neighbours: Box[] = [];
+      for (const mark of placed.values()) {
+        // Marks below the picking threshold cannot be reached yet (marks.ts, PICK_ALPHA_MIN).
+        if (mark === pinnedMark || mark.alpha < 0.25) continue;
+        const { x, y, rPx } = mark;
+        neighbours.push({ left: x - rPx, right: x + rPx, top: y - rPx, bottom: y + rPx });
+      }
       const { side, box } = placePlate(
         anchor(pinnedMark),
         this.#pinPlate.size,
         this.#pinPlate.side,
         avoid(pinnedMark, null),
         view,
+        neighbours,
       );
       this.#pinPlate.show(side, box);
       this.#pinPlate.element.classList.toggle('is-away', !this.#events.focalNow);

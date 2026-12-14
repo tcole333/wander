@@ -71,4 +71,37 @@ describe('a plate’s place', () => {
     expect(side).toBe('right');
     expect(box.right).toBe(VIEW.width - EDGE_PX);
   });
+
+  it('prefers fewer covered marks, keeping the current side on a tie and respecting panels', () => {
+    const at = anchor(700, 400);
+    const marks = [
+      { left: 725, right: 741, top: 390, bottom: 406 },
+      { left: 775, right: 791, top: 390, bottom: 406 },
+      { left: 600, right: 616, top: 390, bottom: 406 },
+      { left: 690, right: 706, top: 350, bottom: 366 },
+    ];
+    const ruler = { left: 0, right: 1440, top: 430, bottom: 900 };
+    expect(placePlate(at, SIZE, 'right', [], VIEW, marks).side).toBe('below');
+    expect(placePlate(at, SIZE, 'right', [ruler], VIEW, marks).side).toBe('left');
+    expect(placePlate(at, SIZE, 'above', [ruler], VIEW, marks).side).toBe('above');
+  });
+
+  it('slides the Waterloo pin below the wordmark in a short view instead of covering its anchor', () => {
+    const at = { x: 344, y: 163, gap: 20 };
+    const header = { left: 55, right: 312, top: 24, bottom: 108 };
+    const ruler = { left: 0, right: 640, top: 282, bottom: 400 };
+    const mark = { left: 402, right: 418, top: 194, bottom: 210 };
+    const { side, box } = placePlate(
+      at,
+      { width: 300, height: 150 },
+      'right',
+      [header, ruler],
+      { width: 640, height: 400 },
+      [mark],
+    );
+    expect(side).toBe('left');
+    expect(box.top).toBeGreaterThan(header.bottom);
+    expect(box.bottom).toBeLessThan(ruler.top);
+    expect(box.right).toBeLessThan(at.x);
+  });
 });

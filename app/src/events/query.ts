@@ -59,6 +59,7 @@ interface Candidate extends Ref {
   x: number;
   y: number;
   focal: boolean;
+  facing: number;
 }
 
 /** Presentation time, independent of historical time. The UI may interpolate between queries. */
@@ -113,15 +114,60 @@ export function cellPxFor(markPx: number): number {
   return tunables.declutterCellMarks * markPx;
 }
 
+function markerLimit({ view, tier }: EventQuery): number {
+  const world = tunables.eventWorld;
+  const altitude = Math.hypot(...view.camera) - 1;
+  if (altitude <= 0) return tunables.eventMarkers[tier];
+  const scale = Math.max(1, Math.sqrt(world.altitude / altitude));
+  return Math.min(tunables.eventMarkers[tier], Math.round(world.markers * scale));
+}
+
+// The index scores a campaign, a battle and their war independently. Give them one
+// turn together when choosing the first few subjects of a view.
+const warfare = new Set(['war', 'military campaign', 'invasion', 'conquest', 'battle', 'siege']);
+
+/** From score order, prefer a few different subjects well apart on the globe. Keep
+ * those same choices as the view opens up room for more. A sparse era can still
+ * show neighbours and repeated subjects, in score order, in the remaining slots. */
+function representatives(
+  candidates: Candidate[],
+  focal: Candidate[],
+  classes: readonly string[],
+  cellPx: number,
+) {
+  const subject = (c: Candidate) => {
+    const id = c.page.cls[c.i]!;
+    const cls = classes[id];
+    return cls && warfare.has(cls) ? 'war' : id;
+  };
+  const anchors = [...focal];
+  const seen = new Set(anchors.map(subject));
+  const first = new Set<Candidate>();
+  for (const distinct of [true, false]) {
+    for (const c of candidates) {
+      if (first.size === tunables.eventWorld.markers) return first;
+      // At the limb a mark fades away (marks.ts, limbFade). Keep it as a
+      // fallback, after the subjects that face the visitor fully.
+      if (c.focal || c.facing < 0.35 || (distinct && seen.has(subject(c)))) continue;
+      if (anchors.some((a) => (a.x - c.x) ** 2 + (a.y - c.y) ** 2 < cellPx ** 2)) continue;
+      first.add(c);
+      anchors.push(c);
+      seen.add(subject(c));
+    }
+  }
+  return first;
+}
+
 /**
  * Greedy score budget over cells `cellPx` square. A 20-point incumbent margin applies both
- * globally and inside cells.
+ * between candidates for the same subject and inside cells.
  */
 function budget(
   candidates: Candidate[],
   limit: number,
   incumbent: Set<number>,
   cellPx: number,
+  marks?: { classes: readonly string[]; visibleParents: (c: Candidate) => number[] },
 ): Candidate[] {
   candidates.sort(
     (a, b) =>
@@ -131,22 +177,34 @@ function budget(
       Number(incumbent.has(a.row)) - Number(incumbent.has(b.row)) ||
       a.row - b.row,
   );
+  const focal = candidates.filter((c) => c.focal);
+  // Each visible hollow parent takes one place, even if several children share it.
+  // A focal's context is guaranteed before considering any ordinary marks.
+  const parents = new Set(marks && focal.flatMap(marks.visibleParents));
+  let room = limit - parents.size;
+  if (marks && candidates.length - focal.length > room) {
+    const first = representatives(candidates, focal, marks.classes, cellPx);
+    candidates = [...first, ...candidates.filter((c) => !first.has(c))];
+  }
   const cells = new Map<string, number>();
   const chosen: Candidate[] = [];
-  let ordinary = 0;
-  let remainingFocal = candidates.reduce((n, c) => n + Number(c.focal), 0);
+  let remainingFocal = focal.length;
   for (const c of candidates) {
-    if (ordinary >= limit && remainingFocal === 0) break;
-    if (!c.focal && ordinary >= limit) continue;
-    const cell = `${Math.floor(c.x / cellPx)},${Math.floor(c.y / cellPx)}`;
-    const count = cells.get(cell) ?? 0;
-    if (!c.focal && (ordinary >= limit || count >= tunables.declutterPerCell)) continue;
-    chosen.push(c);
+    if (room <= 0 && remainingFocal === 0) break;
     if (c.focal) remainingFocal--;
-    if (!c.focal) {
-      ordinary++;
+    else {
+      if (room <= 0) continue;
+      const cell = `${Math.floor(c.x / cellPx)},${Math.floor(c.y / cellPx)}`;
+      const count = cells.get(cell) ?? 0;
+      if (count >= tunables.declutterPerCell) continue;
+      const extra = marks?.visibleParents(c).filter((row) => !parents.has(row)) ?? [];
+      // Always admit the first family, even with more ancestors than places.
+      if (extra.length >= room && room < limit) continue;
+      for (const row of extra) parents.add(row);
+      room -= 1 + extra.length;
       cells.set(cell, count + 1);
     }
+    chosen.push(c);
   }
   return chosen;
 }
@@ -189,6 +247,7 @@ export class EventQueryEngine {
           x: point.x,
           y: point.y,
           focal: isFocal,
+          facing: point.facing,
         });
     });
     // A parent only gives way when a descendant in this window is available in view. Sparse
@@ -247,15 +306,17 @@ export class EventQueryEngine {
       blocking.set(row, blocks);
       return blocks;
     };
+    const hollow = new Set(visible.filter(isExpanded).map((c) => c.row));
     const eligible = visible.filter(
-      (c) => c.focal || (!isExpanded(c) && ancestors(c).every((p) => !blocksChild(p))),
+      (c) => c.focal || (!hollow.has(c.row) && ancestors(c).every((p) => !blocksChild(p))),
     );
-    const chosen = budget(
-      eligible,
-      tunables.eventMarkers[query.tier],
-      this.#markers.incumbents(),
-      query.cellPx,
-    );
+    const chosen = budget(eligible, markerLimit(query), this.#markers.incumbents(), query.cellPx, {
+      classes: this.index.classes,
+      visibleParents: (c) =>
+        ancestors(c)
+          .map((p) => p.page.row[p.i]!)
+          .filter((row) => hollow.has(row)),
+    });
     const context = new Map<number, Candidate>();
     for (const c of chosen)
       for (const parent of ancestors(c)) {
@@ -275,6 +336,7 @@ export class EventQueryEngine {
           x: p?.x ?? -Infinity,
           y: p?.y ?? -Infinity,
           focal: false,
+          facing: p?.facing ?? 0,
         });
       }
     const mark = (c: Candidate, isContext = false): EventMark => {

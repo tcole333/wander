@@ -382,6 +382,22 @@ describe('Explore’s labels', () => {
     expect(hovered.getAttribute('data-side')).not.toBe('right');
   });
 
+  it('move the pin to leave an arriving event in reach, staying there if it leaves', () => {
+    const marks = [SHOWN[0]!];
+    const { labels, root, click } = setup(marks);
+    labels.land(null);
+    click(700, 400);
+    labels.update(0);
+    const plate = plate$(root, true);
+    expect(plate.getAttribute('data-side')).toBe('right');
+    marks.push({ id: 'Q12', x: 785, y: 400, label: 'Treaty' });
+    labels.update(16);
+    expect(plate.getAttribute('data-side')).toBe('left');
+    marks.pop();
+    labels.update(32);
+    expect(plate.getAttribute('data-side')).toBe('left');
+  });
+
   it('keep plates clear of the panels', () => {
     const ruler = {
       getBoundingClientRect: () => ({ left: 0, right: 1440, top: 410, bottom: 900 }),

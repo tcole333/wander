@@ -3071,7 +3071,8 @@ E-number means that experiment sets it. Paired values are lite / full.
 | `reviewKm2`, `duplicateShare` | 2,000 km², 0.5 | build rules in `rules.yaml` (3.3): two polities overlapping past `reviewKm2` go to the review queue, and past `duplicateShare` of the larger need an `overlap` correction | the history pass |
 | `l7WarnViewKm` | 400 | build warning: close beat outside L7 regions | author note |
 | `eventQueryHz` | 30 | event query rate while moving | E5 |
-| `eventMarkers`, `eventLabels` | 80 / 140, 24 / 40 | event detail budget | eye, when explore opens |
+| `eventWorld` | 4 marks at 5.9 globe radii above the surface | includes visible parent outlines and excludes the pin. A fourfold drop in height doubles the allowance up to the tier ceiling | eye, when Explore opens |
+| `eventMarkers`, `eventLabels` | 80 / 140, 24 / 40 | event detail ceilings | eye, when Explore opens |
 | `parentSplitPx`, `parentMergePx` | 150, 120 px | parent → children switch | eye |
 | `declutterPerCell`, `declutterCellMarks` | 2 per cell, 4 marks across (64 CSS px at 16 px marks, 176 at 44) | event declutter: the cell scales with the marks' size | eye |
 | `hysteresisScore` | 20 on the 0-1000 score scale | margin to displace an incumbent | eye |

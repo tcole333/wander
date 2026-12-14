@@ -45,6 +45,9 @@ export const tunables = {
   borderWeightKm: { near: 14_000, far: 32_000 },
   l7WarnViewKm: 400,
   eventQueryHz: 30,
+  // Ordinary marks at the world camera's height above the surface, in globe radii.
+  // Every fourfold descent doubles the allowance up to the tier's detail ceiling.
+  eventWorld: { markers: 4, altitude: 5.9 },
   eventMarkers: { lite: 80, full: 140 },
   eventLabels: { lite: 24, full: 40 },
   parentSplitPx: 150,
