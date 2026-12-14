@@ -23,7 +23,7 @@ export const ekofisk: Draft[] = [
     iso: '1973-07-01',
     date: '1971–74',
     paras: [
-      'In June 1971, wells on the seabed feed a mobile rig called Gulftide. The field begins ordinary production in 1972. The steel legs of a new platform, Ekofisk 2/4 A, go in that same year.',
+      'Test production begins in June 1971. Wells on the seabed feed the mobile rig Gulftide. Ordinary production begins in 1972, the year the steel legs of Ekofisk 2/4 A go in.',
       'The crane ship Challenger is waiting. [[rotterdam-2-4-a-1973|What holds up the deck in Rotterdam?]]',
       'In June 1973, Challenger lifts the deck sections onto the legs. On 25 April 1974, the platform produces its first oil.',
     ],

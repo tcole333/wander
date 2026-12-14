@@ -25,7 +25,7 @@ export interface ShelfActions {
   close(): void;
 }
 
-const copies = {
+export const copies = {
   energy: {
     title: 'Energy and Power',
     label: 'Energy',
@@ -48,6 +48,21 @@ const copies = {
     question: 'How far down do the legs go?\nWhen does it make sense to float?',
   },
 };
+
+export function readerTabs(choose: (reader: ShelfReader) => void) {
+  const nav = el('nav');
+  nav.setAttribute('aria-label', 'Switch notebook');
+  for (const reader of Object.keys(copies) as ShelfReader[]) {
+    const copy = copies[reader];
+    const b = button('ns-copy', copy.title, () => choose(reader));
+    b.dataset.book = reader;
+    const icon = svg('svg', { viewBox: '0 0 26 26', 'aria-hidden': 'true' });
+    icon.append(svg('path', { d: copy.icon }));
+    b.append(icon, copy.label);
+    nav.append(b);
+  }
+  return nav;
+}
 
 function control(name: string, text: string, action: () => void) {
   const b = button('ns-' + name, text, action);
@@ -144,7 +159,7 @@ function materialPlate(root: HTMLElement, actions: ShelfActions) {
     });
     caption.textContent =
       current?.text ??
-      'Test production begins at Ekofisk in 1971. The first steel platform in this comparison follows in 1974.';
+      'Test production begins at Ekofisk in 1971, ordinary production in 1972. Platform 2/4 A first produces oil in 1974.';
   };
 }
 
@@ -345,17 +360,7 @@ export class ShelfPage {
     this.#renderer = renderer;
     this.element.setAttribute('aria-label', 'Field notes on North Sea oil');
     const page = el('article');
-    const nav = el('nav');
-    nav.setAttribute('aria-label', 'Switch notebook');
-    for (const reader of Object.keys(copies) as ShelfReader[]) {
-      const copy = copies[reader];
-      const b = button('ns-copy', copy.title, () => actions.reader(reader));
-      b.dataset.book = reader;
-      const icon = svg('svg', { viewBox: '0 0 26 26', 'aria-hidden': 'true' });
-      icon.append(svg('path', { d: copy.icon }));
-      b.append(icon, copy.label);
-      nav.append(b);
-    }
+    const nav = readerTabs((reader) => actions.reader(reader));
     const close = button('ns-close', 'Close notebook and return to Explore', () => actions.close());
     close.title = 'Close notebook (Escape)';
     close.textContent = '×';

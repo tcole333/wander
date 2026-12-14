@@ -1,6 +1,8 @@
 // Reading a mention turns a page. Only an explicit visit moves the instrument.
 // Each turn remembers the reader's place on the page and on the globe together.
 import type { WebGLRenderer } from 'three';
+import type { ShelfReader } from '../ground/shelf';
+import { FieldLeaf, type FieldReading } from './fieldLeaf';
 import { button, el, svg } from '../story/ui/dom';
 import { byId, notes, parts, type Note } from './catalog';
 import { illustration } from './illustration';
@@ -8,6 +10,7 @@ import { makePaper } from './paper';
 import './notebook.css';
 
 interface BookParts<State> {
+  field?: FieldReading;
   openShelf?: () => void;
   layer: HTMLElement;
   renderer?: WebGLRenderer;
@@ -19,6 +22,7 @@ interface BookParts<State> {
 }
 
 interface Bookmark<State> {
+  reader: ShelfReader;
   page?: Note;
   map: State;
   top: number;
@@ -59,6 +63,8 @@ export class FieldNotebook<State> {
   readonly #listeners = new AbortController();
   #paper?: ReturnType<typeof makePaper>;
   #page?: Note;
+  #field?: FieldLeaf;
+  #reader: ShelfReader = 'energy';
   #origin?: HTMLElement;
 
   constructor(parts: BookParts<State>) {
@@ -86,7 +92,9 @@ export class FieldNotebook<State> {
       // The narrow book covers the map. Keep tabbing on its visible page.
       if (event.key !== 'Tab' || !this.#compact()) return;
       const controls = [
-        ...this.element.querySelectorAll<HTMLElement>('button:enabled, .fn-scroll, a, summary'),
+        ...this.element.querySelectorAll<HTMLElement>(
+          'button:enabled, .fn-scroll, a, summary, input',
+        ),
       ].filter((el) => el.getClientRects().length);
       const first = controls[0],
         last = controls.at(-1);
@@ -129,6 +137,8 @@ export class FieldNotebook<State> {
   open(page?: Note): void {
     const first = !this.#paper;
     if (this.element.hidden) {
+      const current = this.#parts.current();
+      if (current?.kind === 'field' || current?.kind === 'port') page ??= current;
       const active = document.activeElement;
       this.#origin = active instanceof HTMLElement && active !== document.body ? active : undefined;
       this.element.hidden = false;
@@ -165,8 +175,15 @@ export class FieldNotebook<State> {
     this.tab.remove();
   }
 
+  get reader(): ShelfReader | undefined {
+    // On small screens the book covers the map. Keep the selected copy's
+    // emphasis when the visitor closes the field page to see the globe.
+    return this.element.hidden && !this.#field ? undefined : this.#reader;
+  }
+
   update(): void {
     if (this.element.hidden || !this.#page) return;
+    this.#field?.update(this.#reader);
     const label = this.#page === this.#parts.current() ? 'View full map' : 'Show on globe';
     if (this.#visit.textContent !== label) {
       this.#visit.textContent = label;
@@ -184,6 +201,7 @@ export class FieldNotebook<State> {
   #turn(page?: Note): void {
     if (page === this.#page) return;
     this.#history.push({
+      reader: this.#reader,
       page: this.#page,
       map: this.#parts.snapshot(),
       top: this.#scroll.scrollTop,
@@ -199,10 +217,12 @@ export class FieldNotebook<State> {
     const place = this.#history.pop();
     if (!place) return;
     this.#parts.restore(place.map);
+    this.#reader = place.reader;
     this.#display(place.page);
     const details = this.#scroll.querySelector('details');
     if (details) details.open = place.expanded;
     this.#scroll.querySelectorAll('button')[place.focus]?.focus({ preventScroll: true });
+    this.#preview.hidden = true;
     this.#scroll.scrollTop = place.top;
   }
 
@@ -230,7 +250,20 @@ export class FieldNotebook<State> {
     const article = el('article', page ? 'fn-page' : 'fn-page fn-index');
     const title = el('h1', '', page?.title ?? 'Contents');
     title.tabIndex = -1;
-    if (page) {
+    this.#field = undefined;
+    if (page?.kind === 'field' && this.#parts.field) {
+      this.#field = new FieldLeaf(
+        this.#parts.field,
+        (reader) => {
+          if (this.#reader === reader) return;
+          this.#reader = reader;
+          this.update();
+          this.#paper?.turn();
+        },
+        title,
+      );
+      article.append(this.#field.element, this.#entry(page));
+    } else if (page) {
       const art = illustration(page.id);
       art.classList.add('fn-art');
       const date = el('div', 'fn-caps fn-date', page.place + '  ·  ' + page.date);
@@ -248,6 +281,7 @@ export class FieldNotebook<State> {
         article.append(entry);
       }
       for (const note of notes) {
+        if (!this.#parts.field && (note.kind === 'field' || note.kind === 'port')) continue;
         const link = this.#link(note, note.title);
         const caption = el('span');
         caption.append(
