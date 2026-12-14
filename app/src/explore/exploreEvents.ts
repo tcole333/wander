@@ -406,6 +406,10 @@ export class ExploreEvents {
     return this.#shown.get(id);
   }
 
+  category(mark: EventMark): string {
+    return this.#classes[mark.cls] ?? '';
+  }
+
   /** The marks as last set, for scripts. */
   marks(): MarkSpec[] {
     return this.#specs;

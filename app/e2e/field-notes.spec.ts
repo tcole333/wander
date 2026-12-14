@@ -98,7 +98,7 @@ test('the three North Sea readers share one globe and one clock @gpu', async ({ 
   await page.locator('.fn-tab').click();
   const book = page.locator('.fn-book');
   await book.getByRole('button', { name: 'Contents' }).click();
-  const entry = book.getByRole('button', { name: 'Oil in the North Sea' });
+  const entry = book.getByRole('button', { name: 'Open the separate shelf study' });
   await entry.click();
   const leaf = page.locator('.ns-page');
   const year = page.locator('.ns-year');
@@ -253,4 +253,76 @@ test('Ekofisk and its deck in Rotterdam can be read or visited from either shore
   await book.locator('.fn-close').click();
   await expect(oil).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+// In the fixture the North Sea has no index events in 1974. Rewind the same
+// view to the Low Countries in 1815, where two unauthored marks are in reach.
+test('Materials yields to a pin even when the book was shut to reach it @gpu', async ({ page }) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1040, height: 704 });
+  await start(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const book = page.locator('.fn-book');
+  const title = book.getByRole('heading');
+  const materials = book.locator('[data-book=materials]');
+  const state = () =>
+    page.evaluate(() => ({
+      view: window.__exploreView!.goal(),
+      time: window.__worldTime!.state(),
+    }));
+  const pin = () => page.evaluate(() => window.__exploreLabels!.pinned());
+  const point = async (qid: string) => {
+    const mark = await page.waitForFunction(
+      (id) => window.__exploreEvents!.placed().find((m) => m.id === id && m.alpha > 0.3),
+      qid,
+    );
+    return (await mark.jsonValue())!;
+  };
+  await page.locator('.ground-panel summary').click();
+  await page.getByRole('button', { name: 'Visit the North Sea in 1971' }).click();
+  await page.locator('.oil-read').click({ timeout: 30000 });
+  await materials.click();
+  await book.getByRole('slider').press('End');
+  await settle(page);
+  const field = await state();
+  await book.locator('.fn-contents').click();
+  await book.getByRole('button', { name: 'Oil in the North Sea' }).click();
+  await expect(materials).toHaveAttribute('aria-pressed', 'true');
+  expect(await state()).toEqual(field);
+  await book.locator('.fn-contents').click();
+  await book.getByRole('button', { name: 'The road to Waterloo' }).click();
+  await expect(title).toHaveText('The road to Waterloo');
+  expect(await state()).toEqual(field);
+  await book.locator('.fn-back').click();
+  await book.locator('.fn-back').click();
+  await page.evaluate((day) => {
+    window.__worldTime!.seek(day);
+    window.__wanderView!.go({ ...window.__exploreView!.goal(), lat: 51 });
+  }, dayFromIso('1815-06-18'));
+  await settle(page);
+  const original = await state();
+  const ghent = await point('Q1324198');
+  await page.mouse.move(ghent.x, ghent.y);
+  await expect(page.locator('.xl-plate:not(.is-pinned).is-shown')).toContainText('Treaty of Ghent');
+  await expect(title).toHaveText('First oil at Ekofisk');
+  await page.mouse.dblclick(ghent.x, ghent.y);
+  await expect(title).toHaveText('Treaty of Ghent');
+  await expect(book.locator('.fn-record a')).toHaveAttribute('href', /Q1324198$/);
+  await expect(page.locator('.xl-plate.is-pinned.is-shown')).toHaveCount(0);
+  expect(await state()).toEqual(original);
+  await book.locator('.fn-back').click();
+  await expect(materials).toHaveAttribute('aria-pressed', 'true');
+  expect(await pin()).toBeNull();
+  await book.locator('.fn-close').click();
+  await settle(page);
+  const campaign = await point('Q18643473');
+  await page.mouse.click(campaign.x, campaign.y);
+  await expect.poll(pin).toBe('Q18643473');
+  await expect(book).toBeHidden();
+  await page.locator('.fn-tab').click();
+  await expect(title).toHaveText('Waterloo Campaign');
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(materials).toHaveAttribute('aria-pressed', 'true');
+  expect(await pin()).toBeNull();
+  expect(await state()).toEqual(original);
 });

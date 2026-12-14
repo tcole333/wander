@@ -28,7 +28,7 @@ import '../story/ui/walkUi.css';
 import type { WebGLRenderer } from 'three';
 import type { OilPanel } from '../ground/oilPanel';
 import { byId, byQid, type Note } from '../notebook/catalog';
-import { FieldNotebook } from '../notebook/notebook';
+import { FieldNotebook, type Reading } from '../notebook/notebook';
 import type { WalkAudio } from '../audio/walkAudio';
 import type { ClockBorders } from '../borders/clockBorders';
 import type { ClimateSource } from '../climate/years';
@@ -337,9 +337,10 @@ export function startExplore({
         : [],
     );
   }
-  function visitNote(note: Note) {
+  function visitNote(note: Reading) {
     const [lon, lat] = note.at;
-    travel({ lon, lat, viewKm: note.viewKm, heading: 0, tilt: 0 }, () => {
+    const viewKm = note.kind === 'index' ? ARRIVE_KM : note.viewKm;
+    travel({ lon, lat, viewKm, heading: 0, tilt: 0 }, () => {
       labels?.unpin();
       trail.clear();
       time.seek(note.day);
@@ -350,7 +351,7 @@ export function startExplore({
       if (note.kind === 'field' && oil) oil.selectEkofisk();
       else {
         oil?.tuck();
-        markScene(note.qid ? undefined : note);
+        if (!note.qid && note.kind !== 'index') markScene(note);
       }
       if (note.qid) {
         const span = { t0: note.day, t1: note.endDay };
@@ -358,7 +359,7 @@ export function startExplore({
         events?.focus({
           qid: note.qid,
           span,
-          lock: { at: [lon, lat], cls: note.kind, soft: false },
+          lock: note.kind === 'index' ? undefined : { at: [lon, lat], cls: note.kind, soft: false },
         });
         labels?.pinEvent(note.qid, span);
       }
@@ -380,6 +381,10 @@ export function startExplore({
           layer,
           renderer,
           reachChanged: onReach,
+          atRecord: (entry) => {
+            const { day } = clock.state();
+            return labels?.pinned === entry.qid && day >= entry.day && day < entry.endDay + 1;
+          },
           field: oil
             ? {
                 selected: () => oil.field,
@@ -387,6 +392,7 @@ export function startExplore({
                 seek: (year) => time.seek(HISTORICAL.day({ year, month: 7, day: 1 })),
               }
             : undefined,
+          pinned: () => labels?.pinned ?? null,
           current: () =>
             scene ??
             (labels?.pinned
@@ -422,6 +428,11 @@ export function startExplore({
           notes: book
             ? {
                 open: (note) => book.open(note),
+                select(page) {
+                  book.select(page);
+                  if (oil?.ekofisk) oil.tuck();
+                },
+                showing: (qid) => book.showing(qid),
                 reading: () => !book.element.hidden,
                 scene: () => scene ?? comparison,
                 clear: () => markScene(),
@@ -440,8 +451,8 @@ export function startExplore({
   if (oil && book)
     oil.notes = {
       read() {
-        labels?.unpin();
         book.open(byId.get('ekofisk'));
+        labels?.unpin();
       },
       select() {
         labels?.unpin();

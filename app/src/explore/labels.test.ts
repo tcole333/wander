@@ -63,6 +63,7 @@ function fakeEvents(shown: OnScreen[]) {
     focal: null as FocalEvent | null,
     focalNow: true as boolean,
     hovered: null as string | null,
+    category: () => 'battle',
     focused: [] as (FocalEvent | null)[],
     placed: (): PlacedMark[] => shown.map(({ id, x, y }) => ({ id, x, y, rPx: 8, alpha: 1 })),
     event(id: string) {
@@ -651,6 +652,41 @@ describe('Explore’s labels', () => {
     expect(list.getAttribute('aria-activedescendant')).toBe('xl-Q743046');
   });
 
+  it('reads ordinary marks on deliberate selection, even with a late description', () => {
+    const ordinary = { id: 'Q10', x: 508, y: 342, label: 'Congress of Vienna', undescribed: true };
+    const turns: { qid: number; from: number | null; name: () => string | undefined }[] = [];
+    const { labels, click, root, pointer } = setup([SHOWN[0]!, ordinary, SHOWN[3]!], [], {
+      reading: () => true,
+      scene: () => undefined,
+      hit: () => false,
+      clear: () => {},
+      open: () => {},
+      showing: (qid) => turns.at(-1)?.qid === qid,
+      select: (entry) => {
+        if (entry.kind !== 'index') throw new Error('Expected an index record');
+        turns.push({ qid: entry.qid, from: labels.pinned, name: () => entry.describe()?.name });
+      },
+    });
+    labels.land(null);
+    labels.pinEvent(48314, { t0: DAY, t1: DAY });
+    pointer('pointermove', 508, 342);
+    labels.update(0);
+    labels.update(2000);
+    expect(turns).toHaveLength(0);
+    click(508, 342);
+    click(508, 342);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.from).toBe(48314);
+    expect(turns[0]?.name()).toBeUndefined();
+    ordinary.undescribed = false;
+    labels.update(2016);
+    expect(turns[0]?.name()).toBe('Congress of Vienna');
+    expect(shown(plate$(root, true))).toBe(false);
+    click(700, 200);
+    expect(turns[1]?.from).toBe(10);
+    expect(turns[1]?.name()).toBe('Year Without a Summer');
+  });
+
   it('turns an open notebook before moving the pin, so Back remembers the original seal', () => {
     const turns: [string, number | null][] = [];
     const { labels, click, root } = setup(
@@ -661,8 +697,10 @@ describe('Explore’s labels', () => {
         scene: () => undefined,
         hit: () => false,
         clear: () => {},
-        open: (note) => {
-          turns.push([note.id, labels.pinned]);
+        open: () => {},
+        showing: (qid) => qid === 920107,
+        select: (note) => {
+          if (note.kind !== 'index') turns.push([note.id, labels.pinned]);
         },
       },
     );

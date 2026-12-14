@@ -44,6 +44,7 @@ export class OilPanel {
   readonly #point = new Vector3();
   #model?: ReturnType<typeof shelfModel>;
   #reader?: ShelfReader;
+  #tucked = false;
   readonly group = el('fieldset');
   readonly panel = el('aside', 'ground-oil ground-frame wu-brass');
   readonly #toggle = el('input');
@@ -334,7 +335,15 @@ export class OilPanel {
         .add(this.#point);
       cast.quaternion.multiply(pitch);
     } else this.#model?.removeFromParent();
-    if (this.#current?.id === this.#id && this.#year === year && reader === this.#reader) return;
+    const tucked = !!this.panel.hidden;
+    if (
+      this.#current?.id === this.#id &&
+      this.#year === year &&
+      reader === this.#reader &&
+      this.#tucked === tucked
+    )
+      return;
+    this.#tucked = tucked;
     this.#reader = reader;
     const row = rows.find((s) => s.id === this.#id)!;
     this.#read.hidden = !this.notes || row.id !== visits.fields.id;
@@ -348,7 +357,7 @@ export class OilPanel {
     const index = year - Number(this.#slider.min);
     this.#graph.querySelector('.is-year')?.classList.remove('is-year');
     this.#graph.children[index]?.classList.add('is-year');
-    const producers = oilMarks(rows, year, row.id, this.#scale);
+    const producers = oilMarks(rows, year, tucked ? '' : row.id, this.#scale);
     this.look.marks?.set(
       'oil',
       producers.map((p) => p.mark),
@@ -365,7 +374,7 @@ export class OilPanel {
       previous.delete(mark.id);
       const title = series.name + ' · ' + oilAmount(amount, this.#scale) + ' · ' + year;
       label.title = title;
-      label.classList.toggle('is-selected', series === row);
+      label.classList.toggle('is-selected', !tucked && series === row);
       const caption =
         reader === 'geography'
           ? series.at[1].toFixed(2) + '° N'
@@ -377,6 +386,8 @@ export class OilPanel {
                 : '2/4 A · under construction'
             : oilAmount(amount, this.#scale, true);
       label.replaceChildren(series.name, el('span', undefined, caption));
+      // The layer stays on while reading another event, without a competing field caption.
+      label.hidden = tucked && series.id === visits.fields.id;
       this.#labels.set(mark.id, { label, title, below: !!model && series === row });
     }
     for (const { label } of previous.values()) label.remove();
@@ -405,7 +416,11 @@ export class OilPanel {
 
   pick(id: string | null): void {
     if (!id || !this.#labels.has(id)) return;
-    if (this.ekofisk && id === 'oil/' + this.#id && this.notes) return this.notes.read();
+    if (id === 'oil/' + visits.fields.id && this.#id === visits.fields.id && this.notes) {
+      this.notes.read();
+      if (this.panel.hidden) this.#open();
+      return;
+    }
     this.notes?.select();
     this.#id = id.slice('oil/'.length);
     if (this.panel.hidden) this.#open();

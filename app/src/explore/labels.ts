@@ -28,7 +28,8 @@ import type { EventDescription } from '../events/describe';
 import type { EventMark } from '../events/query';
 import type { EventName, EventNameLayer } from '../look/eventNames';
 import { byQid, type Note } from '../notebook/catalog';
-import { bookIcon } from '../notebook/notebook';
+import type { EventRecord } from '../notebook/eventRecord';
+import { bookIcon, type Reading } from '../notebook/notebook';
 import type { MarkSpan, PlacedMark } from '../marks/marks';
 import { EMBER_RING } from '../marks/marks.glsl';
 import type { Precision } from '../story/dates';
@@ -45,6 +46,7 @@ import {
   openingText,
   pinnedText,
   precisionOf,
+  sourceOf,
   spoken,
   type PinnedText,
   type PlateText,
@@ -71,6 +73,7 @@ export interface LabelEvents {
   focus(focal: FocalEvent | null): void;
   labels(): readonly EventLabel[];
   description(row: number): EventDescription | undefined;
+  category(mark: EventMark): string;
 }
 
 export interface LabelsParts {
@@ -78,6 +81,8 @@ export interface LabelsParts {
   names?: EventNameLayer | null;
   notes?: {
     open: (note: Note) => void;
+    select(page: Reading): void;
+    showing(qid: number): boolean;
     reading(): boolean;
     scene(): Note | undefined;
     clear(): void;
@@ -351,16 +356,46 @@ export class ExploreLabels {
     if (mark === undefined) return;
     const qid = markQid(id);
     const note = byQid.get(qid);
-    // Capture the previous view before handing the pin to another page.
-    if (this.#notes && note && (this.#pinned === qid || this.#notes.reading())) {
-      this.#notes.open(note);
-      if (this.#pinned === qid) return;
+    const notes = this.#notes;
+    if (!notes?.reading() && this.#clue?.follow(qid)) return;
+    // Bookmark before changing the focal event, including when the book was
+    // closed to reach this mark. A second click can open a pinned account.
+    if (notes && this.#pinned === qid && note) return notes.open(note);
+    if (notes) {
+      if (this.#pinned === qid && notes.showing(qid)) return;
+      if (note) notes.select(note);
+      else if (mark) notes.select(this.#record(mark));
     }
-    if (!this.#notes?.reading() && this.#clue?.follow(qid)) return;
     if (this.#pinned !== qid) this.#trail?.clear();
     // A mark the lock draws is the focal opening's already.
     if (mark === null) this.#pinQid(qid);
     else this.pinEvent(mark.qid, { t0: mark.t0, t1: mark.t1 });
+  }
+
+  #record(mark: EventMark): EventRecord {
+    const { qid, row, flags, t0, t1, prec } = mark;
+    const opening = this.#openings.get(qid);
+    const name = this.#events.labels().find((label) => label.qid === qid)?.text;
+    let words: PinnedText | undefined;
+    return {
+      kind: 'index',
+      qid,
+      at: mark.at,
+      day: t0,
+      endDay: t1,
+      category: this.#events.category(mark),
+      date: eventDate(t0, t1, prec),
+      name: name && eventName(name),
+      source: opening?.source ?? sourceOf(qid, flags),
+      // A mark outside the short list may be named only after the click.
+      describe: () => {
+        if (!words) {
+          const text = this.#words(qid, this.#events.description(row));
+          if (text) words = pinnedText(text, qid, flags, opening);
+        }
+        return words;
+      },
+    };
   }
 
   /** Pins the event with Q number `qid`, over `span`, making it focal: a Meanwhile entry's. */
@@ -714,12 +749,16 @@ export class ExploreLabels {
     const mark = this.#events.event(id);
     if (mark === undefined) return null;
     const described = mark === null ? undefined : this.#events.description(mark.row);
-    const opening = this.#openings.get(markQid(id));
+    return this.#words(markQid(id), described);
+  }
+
+  #words(qid: number, described?: EventDescription): PlateText | null {
+    const opening = this.#openings.get(qid);
     if (described && (!opening || !finer(opening.precision, precisionOf(described.prec)))) {
       return describedText(described);
     }
     if (!opening) {
-      const note = byQid.get(markQid(id));
+      const note = byQid.get(qid);
       return note ? { name: note.title, date: note.date } : null;
     }
     const parent = described?.parent;
@@ -804,7 +843,8 @@ export class ExploreLabels {
       }
       this.#names.set(names);
     }
-    if (qid !== null && pinnedMark && words && !(note && this.#notes?.reading())) {
+    const inBook = qid !== null && this.#notes?.showing(qid);
+    if (qid !== null && pinnedMark && words && !inBook) {
       const flags = this.#events.event(pinnedMark.id)?.flags ?? 0;
       const text = pinnedText(words, qid, flags, this.#openings.get(qid));
       this.#pinPlate.set(text, view, note, this.#notes?.open);
