@@ -1,7 +1,7 @@
 # Concept renders
 
-Generated image studies, not captures of the app. Each set's README gives its brief, prompts and
-review.
+The studies below explore possible directions. The miniature comparison pairs original
+artwork with captures of the local renderer. Each set describes its sources and scope.
 
 | Set | What it explores | Status |
 |---|---|---|
@@ -15,3 +15,4 @@ review.
 | [2026-12-13-miniatures · II](2026-12-13-miniatures/plate-ii.md) | Printing press, waterwheel, merchant caravan and mine headframe | Transparent studies with an offline scale comparison |
 | [2026-12-13-miniatures · III](2026-12-13-miniatures/plate-iii.md) | City gate, drum seismograph, sealed treaty and Galápagos giant tortoise | Transparent studies with an offline scale comparison |
 | [2026-12-13-miniatures · IV](2026-12-13-miniatures/plate-iv.md) | Pocket compass, erupting volcano, covered wagon and CHamoru sakman | Transparent studies with an offline scale comparison |
+| [Miniatures on the globe](2026-12-13-miniatures/globe/README.md) | Sixteen placements and a comparison of fixed artwork with a modeled lighthouse and waterwheel | Local GPU study, separate from the app |
