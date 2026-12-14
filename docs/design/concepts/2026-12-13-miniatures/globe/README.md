@@ -1,6 +1,6 @@
 # Miniatures on the globe
 
-[Scale and reuse study](scale/README.md) · [Four more models](four.jpg) · [Matched views](comparison.jpg) · [All sixteen placements](sixteen.jpg) · [Plate I](../README.md) · [Plate II](../plate-ii.md) · [Plate III](../plate-iii.md) · [Plate IV](../plate-iv.md)
+[A journey, a battle and a sacred place](encounters.md) · [Scale and reuse study](scale/README.md) · [Four more models](four.jpg) · [Matched views](comparison.jpg) · [All sixteen placements](sixteen.jpg) · [Plate I](../README.md) · [Plate II](../plate-ii.md) · [Plate III](../plate-iii.md) · [Plate IV](../plate-iv.md)
 
 Use the engraved mark at a distance. Give a selected object volume when its height, openings
 or moving parts tell the visitor something. Keep an event symbol close to the surface. A
@@ -76,7 +76,7 @@ node ../docs/design/concepts/2026-12-13-miniatures/globe/capture.mjs --orbit --g
 ```
 
 Use `coast-near wheel-near` for the earlier pair. Omit all arguments for stills of all
-eighteen poses. The script serves the local data and the prototype on loopback. It adds
+thirty poses. The script serves the local data and the prototype on loopback. It adds
 the study to the in-memory Vite page only for the capture and writes the frames to
 `build/miniatures/globe/`. Each pair includes the model and the clear globe. The PNG
 comparison uses the clear frame. Each film moves the camera around a stationary model

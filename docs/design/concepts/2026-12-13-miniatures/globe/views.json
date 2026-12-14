@@ -247,5 +247,192 @@
       "scale": 61,
       "spin": -14
     }
+  },
+  {
+    "name": "salt",
+    "year": 1352,
+    "month": 3,
+    "day": 29,
+    "view": [-6.015, 20.45, 1510, 43, 82],
+    "model": {
+      "type": "salt",
+      "at": [-6.015, 20.45],
+      "scale": 92,
+      "spin": -106.79,
+      "route": [
+        [-5, 23.6],
+        [-7.03, 17.3]
+      ]
+    },
+    "spanDays": 365
+  },
+  {
+    "name": "salt-near",
+    "year": 1352,
+    "month": 3,
+    "day": 29,
+    "view": [-5.85, 20.394, 308, 63, 94],
+    "model": {
+      "type": "salt",
+      "at": [-6.015, 20.45],
+      "scale": 67,
+      "spin": -106.79,
+      "route": [
+        [-5, 23.6],
+        [-7.03, 17.3]
+      ]
+    },
+    "orbit": [
+      [-5.85, 20.394, 308, 63, 94],
+      [-5.85, 20.31, 284, 58, 121]
+    ],
+    "spanDays": 365
+  },
+  {
+    "name": "salt-turn",
+    "year": 1352,
+    "month": 3,
+    "day": 29,
+    "view": [-5.85, 20.31, 284, 58, 121],
+    "model": {
+      "type": "salt",
+      "at": [-6.015, 20.45],
+      "scale": 67,
+      "spin": -106.79,
+      "route": [
+        [-5, 23.6],
+        [-7.03, 17.3]
+      ]
+    },
+    "spanDays": 365
+  },
+  {
+    "name": "standards",
+    "year": 1815,
+    "month": 6,
+    "day": 18,
+    "view": [4.41222, 50.76, 785, 54, -24],
+    "model": { "type": "standards", "at": [4.41222, 50.67806], "scale": 50, "spin": 9 },
+    "spanDays": 10
+  },
+  {
+    "name": "standards-near",
+    "year": 1815,
+    "month": 6,
+    "day": 18,
+    "view": [4.412, 50.81, 299, 63, 3],
+    "model": { "type": "standards", "at": [4.41222, 50.67806], "scale": 52, "spin": -8 },
+    "orbit": [
+      [4.412, 50.81, 299, 63, 3],
+      [4.343, 50.815, 308, 52, -23]
+    ],
+    "spanDays": 10
+  },
+  {
+    "name": "standards-turn",
+    "year": 1815,
+    "month": 6,
+    "day": 18,
+    "view": [4.343, 50.815, 308, 52, -23],
+    "model": { "type": "standards", "at": [4.41222, 50.67806], "scale": 52, "spin": -8 },
+    "spanDays": 10
+  },
+  {
+    "name": "church",
+    "year": 1100,
+    "month": 6,
+    "day": 1,
+    "view": [28.8, 41.23, 710, 46, 4],
+    "model": {
+      "type": "church",
+      "at": [28.576, 41.19],
+      "site": [28.9799, 41.0086],
+      "spin": -16,
+      "scale": 30
+    },
+    "spanDays": 365
+  },
+  {
+    "name": "church-near",
+    "year": 1100,
+    "month": 6,
+    "day": 1,
+    "view": [28.684, 41.295, 206, 61, -6],
+    "model": {
+      "type": "church",
+      "at": [28.576, 41.19],
+      "site": [28.9799, 41.0086],
+      "spin": -16,
+      "scale": 30
+    },
+    "orbit": [
+      [28.684, 41.295, 206, 61, -6],
+      [28.68, 41.299, 212, 53, 14]
+    ],
+    "spanDays": 365
+  },
+  {
+    "name": "church-turn",
+    "year": 1100,
+    "month": 6,
+    "day": 1,
+    "view": [28.68, 41.299, 212, 53, 14],
+    "model": {
+      "type": "church",
+      "at": [28.576, 41.19],
+      "site": [28.9799, 41.0086],
+      "spin": -16,
+      "scale": 30
+    },
+    "spanDays": 365
+  },
+  {
+    "name": "mosque",
+    "year": 1650,
+    "month": 6,
+    "day": 1,
+    "view": [28.8, 41.23, 710, 46, 4],
+    "model": {
+      "type": "mosque",
+      "at": [28.576, 41.19],
+      "site": [28.9799, 41.0086],
+      "spin": -16,
+      "scale": 30
+    },
+    "spanDays": 365
+  },
+  {
+    "name": "mosque-near",
+    "year": 1650,
+    "month": 6,
+    "day": 1,
+    "view": [28.684, 41.295, 206, 61, -6],
+    "model": {
+      "type": "mosque",
+      "at": [28.576, 41.19],
+      "site": [28.9799, 41.0086],
+      "spin": -16,
+      "scale": 30
+    },
+    "orbit": [
+      [28.684, 41.295, 206, 61, -6],
+      [28.68, 41.299, 212, 53, 14]
+    ],
+    "spanDays": 365
+  },
+  {
+    "name": "mosque-turn",
+    "year": 1650,
+    "month": 6,
+    "day": 1,
+    "view": [28.68, 41.299, 212, 53, 14],
+    "model": {
+      "type": "mosque",
+      "at": [28.576, 41.19],
+      "site": [28.9799, 41.0086],
+      "spin": -16,
+      "scale": 30
+    },
+    "spanDays": 365
   }
 ]

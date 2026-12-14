@@ -1,6 +1,7 @@
-// Four one-off casts for the globe study. Units here are local to the model.
+// The common workshop and the first four casts for the globe study. Units here are local to the model.
 // Forward along X, radial up along Y. Brass, blued steel and lamp are shared
 // with the lighthouse and wheel.
+import { standards, basilica } from 'virtual:encounters';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -133,6 +134,9 @@ function bench({ workshop, metal, oakGrain, stipple }) {
 
 export function castStudy(name, tools) {
   const kit = bench(tools);
+  if (name === 'standards') return standards(kit);
+  if (name === 'church' || name === 'mosque') return basilica(kit, name === 'mosque');
+  if (name === 'salt') return caravan(kit, true);
   const factory = { engine: engine, sakman: sakman, pump: pump, caravan: caravan }[name];
   if (!factory) throw Error('Unknown miniature ' + name);
   return factory(kit);
@@ -771,7 +775,7 @@ function sculpt(sheet, profile, finish, n = 12, steps = 4) {
   );
 }
 
-function caravan(k) {
+function caravan(k, salt = false) {
   const {
     root,
     brass,
@@ -789,7 +793,8 @@ function caravan(k) {
     ball,
     hoop,
   } = k;
-  root.name = 'Merchant caravan';
+  root.name = salt ? 'Salt caravan' : 'Merchant caravan';
+  const cargo = salt ? metal(0xffecd1, 0.07, 0.61, 0.04, { map: cloth.map }) : cloth;
   const hide = metal(0xd7a15a, 0.68, 0.44, 0.18);
   const hoof = metal(0xbc8045, 0.66, 0.48, 0.12);
   const indigo = metal(0x324066, 0.18, 0.5, 0.14, { side: T.DoubleSide });
@@ -955,7 +960,7 @@ function caravan(k) {
         14,
       );
       const z = side * 0.044;
-      box(p(-0.014, 0.426, z), [0.211, 0.085, 0.099], cloth, 0.035);
+      box(p(-0.014, 0.426, z), [salt ? 0.256 : 0.211, 0.085, 0.099], cargo, salt ? 0.009 : 0.035);
       for (const x of [-0.076, 0.049]) {
         box(p(x, 0.426, z), [0.016, 0.088, 0.103], leather, 0.004);
         wire(

@@ -1,3 +1,4 @@
+import { saltInlay, siteLeader } from 'virtual:encounters';
 import { castStudy } from 'virtual:casts';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -582,7 +583,16 @@ export function study({ renderer, museum, look }) {
   const bounds = new T.Box3().setFromObject(model);
   // Supports use the same local frame as the model. Sample across the wheelbase,
   // the waterline, the two runners or the length of the train of camels.
+  const footprint = [-0.46, 0.46].flatMap((x) => [-0.34, 0.34].map((z) => [x, z]));
   const supports = {
+    church: footprint,
+    mosque: footprint,
+    standards: [
+      [-0.129, 0],
+      [0.129, 0],
+      [0, -0.129],
+      [0, 0.129],
+    ],
     engine: [-0.464, -0.29, -0.014, 0.36].flatMap((x) => [-0.144, 0.144].map((z) => [x, z])),
     sakman: [
       [-0.49, 0],
@@ -601,7 +611,12 @@ export function study({ renderer, museum, look }) {
       [0.65, 0],
     ],
   };
-  const contact = {
+  supports.salt = supports.caravan;
+  const sill = '1.-smoothstep(.01,.075,length(max(abs(q.xz)-vec2(.624,.452),vec2(0.))))';
+  const contacts = {
+    church: sill,
+    mosque: sill,
+    standards: '1.-smoothstep(.15,.22,length(q.xz))',
     lamp: '1.-smoothstep(.126,.225,length(q.xz))',
     wheel: '1.-smoothstep(.018,.083,length(abs(q.xz)-vec2(.144,.224)))',
     engine: '(1.-smoothstep(.01,.112,abs(abs(q.z)-.144)))*(1.-smoothstep(.39,.58,abs(q.x+.045)))',
@@ -610,7 +625,8 @@ export function study({ renderer, museum, look }) {
       'max((1.-smoothstep(.03,.113,abs(q.z)))*(1.-smoothstep(.4,.62,abs(q.x))),(1.-smoothstep(.01,.048,abs(q.z-.38)))*(1.-smoothstep(.18,.32,abs(q.x+.04))))',
     caravan:
       '(1.-smoothstep(.008,.1,abs(q.z)))*(1.-smoothstep(.1,.24,min(abs(q.x+.51),min(abs(q.x-.03),abs(q.x-.59)))))',
-  }[kind];
+  };
+  const contact = contacts[kind === 'salt' ? 'caravan' : kind];
   anchor.add(model);
   window.__exportCast = () => exportCast(model);
   const proxy = new T.Scene(),
@@ -656,6 +672,7 @@ export function study({ renderer, museum, look }) {
     };
   }
   const enabled = { value: 0 };
+  const studySpan = { value: new T.Vector4() };
   const before = look.material.onBeforeCompile.bind(look.material);
   look.material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
@@ -664,13 +681,15 @@ export function study({ renderer, museum, look }) {
       studyShadow: { value: fromLamp },
       studyDepth: { value: depth.depthTexture },
       studyOn: enabled,
+      studySpan,
     });
     shader.fragmentShader =
-      'uniform mat4 studyAnchor, studyShadow;\nuniform sampler2D studyDepth;\nuniform float studyOn;\n' +
+      'uniform mat4 studyAnchor, studyShadow;\nuniform sampler2D studyDepth;\nuniform float studyOn;\nuniform vec4 studySpan;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
     if(studyOn>0.){
+      ${kind === 'salt' ? saltInlay() : kind === 'church' || kind === 'mosque' ? siteLeader() : ''}
       vec3 q=(studyAnchor*vec4(vLookPos,1.)).xyz;
       if(dot(q,q)<14.0){
         vec3 s=(studyShadow*vec4(q,1.)).xyz*.5+.5;
@@ -690,7 +709,7 @@ export function study({ renderer, museum, look }) {
     #include <opaque_fragment>`,
       );
   };
-  look.material.customProgramCacheKey = () => 'miniature-study-v1';
+  look.material.customProgramCacheKey = () => 'miniature-study-v2-' + kind;
   look.material.needsUpdate = true;
   let active = false;
   const status = { model: model.name, parts: 0, triangles: 0 };
@@ -704,6 +723,8 @@ export function study({ renderer, museum, look }) {
     active = !!config;
     if (!active) return;
     const { at, scale = 48, spin = 0 } = config;
+    if (config.route) studySpan.value.fromArray(config.route.flat());
+    if (config.site) studySpan.value.set(...at, ...config.site);
     const dir = dirOf(at);
     const { east, north } = tangents(at);
     anchor.position.copy(dir).multiplyScalar(1 + (config.alt || 0) / 6371008.8);
@@ -722,7 +743,7 @@ export function study({ renderer, museum, look }) {
   };
   window.__studyStatus = status;
   return (camera, view) => {
-    anchor.visible = active && view.viewKm < 1600;
+    anchor.visible = active && view.viewKm < (kind === 'salt' ? 2500 : 1600);
     enabled.value = anchor.visible ? 1 : 0;
     if (!anchor.visible) return;
     anchor.updateWorldMatrix(true, true);

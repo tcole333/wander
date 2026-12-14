@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 const root = dirname(fileURLToPath(import.meta.url));
 
-const dir = resolve('../build/miniatures/globe');
+const dir = resolve(process.env.WANDER_STUDY_OUTPUT || '../build/miniatures/globe');
 mkdirSync(dir, { recursive: true });
 const require = createRequire(resolve('package.json'));
 const { chromium } = require('playwright');
@@ -23,10 +23,13 @@ const studyPlugin = {
   name: 'wander-miniature-study',
   enforce: 'pre',
   resolveId(id) {
+    if (id === 'virtual:encounters') return resolve('src/walk/encounters.js');
     if (id === 'virtual:casts') return resolve('src/walk/casts.js');
     if (id === 'virtual:miniatures') return resolve('src/walk/localMiniature.js');
   },
   load(id) {
+    if (id === resolve('src/walk/encounters.js'))
+      return readFileSync(resolve(root, 'encounters.mjs'), 'utf8');
     if (id === resolve('src/walk/casts.js'))
       return readFileSync(resolve(root, 'casts.mjs'), 'utf8');
     if (id === resolve('src/walk/localMiniature.js'))
@@ -122,7 +125,7 @@ try {
   browser = await chromium.launch({ args: ['--use-angle=metal'] });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: Number(process.env.WANDER_STUDY_DPR || 1),
     reducedMotion: 'reduce',
   });
   const page = await context.newPage();
@@ -174,18 +177,18 @@ try {
     }
     const date = dayFromHistorical({ year, month, day });
     await page.evaluate(
-      ({ view, date, model }) => {
+      ({ view, date, model, spanDays }) => {
         const [lon, lat, viewKm, tilt, heading] = view;
         window.__proto.view({ lon, lat, viewKm, tilt, heading }, true);
         const time = window.__worldTime;
         time.seek(date);
         const { start, end } = time.span();
-        time.zoom((14 * 365.2425) / (end - start), 0.5);
+        time.zoom(spanDays / (end - start), 0.5);
         time.seek(date);
         window.__exploreEvents.focus(null);
         window.__mountStudy(model);
       },
-      { view, date, model },
+      { view, date, model, spanDays: scene.spanDays ?? 14 * 365.2425 },
     );
     await page.waitForTimeout(440);
     await page.waitForFunction(
@@ -200,7 +203,9 @@ try {
     const meta = await page.evaluate(() => ({
       object: { ...window.__studyStatus, box: window.__studyBounds() },
       view: window.__proto.stats().view,
+      day: window.__worldTime.state().day,
     }));
+    if (meta.day !== date) throw Error('Unexpected clock for ' + name);
     console.log(name, meta);
     writeFileSync(resolve(dir, name + '.json'), JSON.stringify(meta));
     await page.screenshot({ path: resolve(dir, name + '.jpg'), quality: 97, type: 'jpeg' });
