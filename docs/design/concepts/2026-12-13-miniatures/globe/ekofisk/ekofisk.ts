@@ -1,137 +1,248 @@
 import {
   BoxGeometry,
   BufferAttribute,
-  type BufferGeometry,
+  BufferGeometry,
   Color,
+  CircleGeometry,
   CylinderGeometry,
+  LatheGeometry,
   Mesh,
   MeshStandardMaterial,
   Quaternion,
+  Vector2,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 type Point = [number, number, number];
 const up = new Vector3(0, 1, 0);
-const brass = 0xd1964a;
-const gilt = 0xffdc8a;
-const bronze = 0x8c4b29;
-const recess = 0x382326;
-const ivory = 0xffe6b2;
-const garnet = 0xa12a20;
+const brass = 0xb4a788,
+  edge = 0xe2d9bb,
+  worn = 0x816e4d;
+const dark = 0x514333,
+  cut = 0x232424,
+  steel = 0x728282,
+  pale = 0xe6e3d9;
 
-/**
- * Steel jacket for the Materials reader. Dimensions exaggerate the open bays.
- * ShelfMap seats the origin at the waterline and owns both returned resources.
- */
+/** A symbolic steel jacket. The origin lies between the feet at water level. */
 export function ekofiskModel() {
   const parts: BufferGeometry[] = [];
-
-  function part(g: BufferGeometry, tint: number, x: number, y: number, z: number) {
+  // Pack linear color and opacity into four bytes. Shade the lower edge of each cut.
+  function add(g: BufferGeometry, tint: number, x: number, y: number, z: number, shade = 1) {
     const color = new Color(tint);
-    const count = g.getAttribute('position').count;
-    // Pack the linear tints in three bytes per vertex.
-    const rgb = new BufferAttribute(new Uint8Array(3 * count), 3, true);
-    for (let i = 0; i < count; i++) rgb.setXYZ(i, color.r, color.g, color.b);
+    const p = g.getAttribute('position');
+    const rgb = new BufferAttribute(new Uint8Array(4 * p.count), 4, true);
+    for (let i = 0; i < p.count; i++) {
+      const s = p.getY(i) < 0 ? shade : 1;
+      rgb.setXYZW(i, color.r * s, color.g * s, color.b * s, 1);
+    }
     g.deleteAttribute('uv');
     g.setAttribute('color', rgb);
     parts.push(g.translate(x, y, z));
   }
 
-  function block(x: number, y: number, z: number, w: number, h: number, d: number, tint: number) {
-    part(new BoxGeometry(w, h, d), tint, x, y, z);
-  }
-
-  // Tube ends meet a joint, so only exposed fittings need end caps.
-  function tube(from: Point, to: Point, radius: number, tint: number) {
-    const a = new Vector3(...from);
-    const b = new Vector3(...to);
-    const beam = new CylinderGeometry(radius, radius, a.distanceTo(b), 8, 1, true);
-    beam.applyQuaternion(new Quaternion().setFromUnitVectors(up, b.clone().sub(a).normalize()));
-    const mid = a.lerp(b, 0.5);
-    part(beam, tint, mid.x, mid.y, mid.z);
-  }
-
-  function collar(x: number, y: number, z: number, r: number, h: number, tint: number) {
-    part(new CylinderGeometry(r, r, h, 8), tint, x, y, z);
-  }
-
-  // Two clear crosses on the near face. Put the return braces on the narrow
-  // sides so a second lattice never closes the openings at the shelf pitch.
-  for (const side of [-1, 1]) {
-    for (const z of [-5, 5]) {
-      const x = side * 25;
-      collar(x, 1.5, z, 3.8, 3, bronze);
-      collar(x, 3.4, z, 3.5, 1.5, gilt);
-      tube([x, 3, z], [side * 20, 36, z], 2.6, z > 0 ? gilt : bronze);
-      if (z > 0) collar(side * 22.5, 19, z, 3.5, 3.5, brass);
+  // Pull the top ring in to give the lamp a narrow bevel to catch.
+  function box(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    tint: number,
+    lip = 0,
+  ) {
+    const g = new BoxGeometry(w, h, d, 1, lip ? 2 : 1, 1);
+    if (lip) {
+      const p = g.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) === 0) p.setY(i, h / 2 - lip);
+        else if (p.getY(i) > 0) {
+          p.setX(i, p.getX(i) * (1 - (2 * lip) / w));
+          p.setZ(i, p.getZ(i) * (1 - (2 * lip) / d));
+        }
+      }
+      g.computeVertexNormals();
     }
-    tube([side * 25, 3, -5], [side * 22.5, 19, 5], 1.3, bronze);
-    tube([side * 22.5, 19, 5], [side * 20, 35, -5], 1.3, bronze);
-    tube([side * 25, 3, 5], [-side * 22.5, 19, 5], 1.55, brass);
-    tube([side * 22.5, 19, 5], [-side * 20, 35, 5], 1.55, brass);
+    add(g, tint, x, y, z, lip ? 0.48 : 0.7);
   }
-  tube([-25, 1.7, 5], [25, 1.7, 5], 1.4, brass);
-  tube([-23, 19, 5], [23, 19, 5], 1.5, gilt);
-  for (const y of [11.4, 27.5]) {
-    part(new CylinderGeometry(2.35, 2.35, 2.8, 8).rotateX(Math.PI / 2), gilt, 0, y, 6);
+  function rod(a: Point, b: Point, r: number, tint: number) {
+    const mid = new Vector3(...a);
+    const end = new Vector3(...b);
+    const beam = new CylinderGeometry(r, r, mid.distanceTo(end), 7, 1, true);
+    beam.applyQuaternion(new Quaternion().setFromUnitVectors(up, end.clone().sub(mid).normalize()));
+    mid.lerp(end, 0.5);
+    add(beam, tint, mid.x, mid.y, mid.z);
+  }
+  function turn(x: number, y: number, z: number, tint: number, profile: [number, number][]) {
+    add(
+      new LatheGeometry(
+        profile.map(([r, h]) => new Vector2(r, h)),
+        10,
+      ),
+      tint,
+      x,
+      y,
+      z,
+    );
+  }
+  // A soft occlusion patch fades from the center to the rim at y = 0.
+  // Submit these first, in the same draw as the opaque metal that covers them.
+  function contact(x: number, z: number, w: number, d: number, opacity: number) {
+    const g = new CircleGeometry(1, 16).rotateX(-Math.PI / 2).scale(w, 1, d);
+    const c = new BufferAttribute(new Uint8Array(g.getAttribute('position').count * 4), 4, true);
+    c.setW(0, opacity);
+    g.setAttribute('color', c);
+    g.deleteAttribute('uv');
+    parts.push(g.translate(x, 0, z));
   }
 
-  // A deep sill, dark service bays and raised brass rims give the deck weight.
-  block(0, 36, 0, 69, 4, 27, bronze);
-  block(0, 42.5, 0, 68, 9, 25, recess);
-  for (let x = -30; x <= 30; x += 10) block(x, 42.5, 0, 3.6, 9, 28, brass);
-  block(0, 49, 0, 76, 5, 32, bronze);
+  // Contact under the jacket and the four turned sockets.
+  contact(12, 3, 48, 29, 0.88);
   for (const side of [-1, 1]) {
-    block(0, 38, side * 13.5, 70, 2, 2, gilt);
-    block(0, 50, side * 16, 77, 2.5, 2, gilt);
-    block(side * 24, 46, 15, 17, 4, 5, garnet);
+    for (const z of [-14, 14]) {
+      const x = side * 24;
+      contact(x + 2, z, 12, 10, 0.94);
+      turn(x, 0, z, dark, [
+        [6, 0],
+        [6, 1.4],
+        [5.5, 2],
+        [3, 2],
+      ]);
+      turn(x, 2, z, worn, [
+        [5.4, 0],
+        [5.4, 1.5],
+        [4, 2],
+        [3.2, 3.8],
+        [1.8, 3.8],
+      ]);
+      if (z < 0) {
+        rod([x, 4, z], [side * 19, 34, -10], 2.35, worn);
+        turn(19.5 * side, 28, -10.5, dark, [
+          [2.6, 0],
+          [3.5, 2],
+          [3.5, 6],
+        ]);
+      }
+    }
+    // Brace each side and the two near legs. Leave the middle open.
+    rod([24 * side, 4, 14], [19 * side, 34, -10], 1.45, worn);
+    rod([24 * side, 4, -14], [19 * side, 34, 10], 1.4, brass);
+    for (const s of [-1, 1]) {
+      rod([(24 + 4 * s) * side, 3, 14], [(19 + 4 * s) * side, 34, 10.5], 1.45, brass);
+      rod([(24 + 4 * s) * side, 3, 14.5], [(21.5 - 4 * s) * side, 19, 12.5], 1.0, edge);
+      rod([(21.5 + 4 * s) * side, 19, 12.5], [(19 - 4 * s) * side, 34, 10.5], 1.0, edge);
+    }
+    box(21.5 * side, 19, 12.5, 12, 2.5, 4, worn, 0.7);
+    box(19 * side, 31.5, 11, 13, 3, 5, dark, 0.7);
   }
 
-  // Ivory cabin and two stacks stand clear of the derrick.
-  block(-25, 58, 0, 19, 13, 20, ivory);
-  block(-25, 59, 0, 19.5, 5.5, 21, recess);
-  for (const x of [-30, -25, -20]) block(x, 59, 10.5, 1.7, 5.5, 1, brass);
-  block(-25, 65, 0, 23, 3, 23, gilt);
-  block(-25, 68, 0, 17, 4, 17, garnet);
-  tube([-29, 70, 0], [-29, 79, 0], 2, brass);
-  collar(-29, 79, 0, 2.4, 2.5, gilt);
-  collar(-22, 73, 0, 2, 7, brass);
+  // A recessed service deck between the two milled rims.
+  box(0, 34, 0, 61, 4, 33, dark, 1);
+  box(0, 36, 0, 69, 3.2, 36, brass, 1);
+  box(0, 40, 0, 64, 6, 32, cut);
+  for (let i = -30; i <= 30; i += 10) box(i, 40, 0, 3, 6, 34, brass);
+  for (const i of [-10, 0, 10]) box(0, 40, i, 66, 6, 3, brass);
+  box(0, 44, 0, 71, 4, 39, dark, 1);
+  box(0, 46.4, 0, 72, 1.8, 40, brass, 0.75);
+  box(0, 47.4, 0, 68, 1, 36, worn);
 
-  // The derrick tapers well above the crane.
-  for (const side of [-1, 1]) {
+  for (let i = -32; i <= 32; i += 8) rod([i, 47, 18], [i, 52, 18], 0.65, worn);
+  rod([-32, 52, 18], [32, 52, 18], 0.8, edge);
+  for (const s of [-1, 1]) {
+    rod([32 * s, 52, 18], [32 * s, 52, -17], 0.8, brass);
+    rod([32 * s, 47, -17], [32 * s, 52, -17], 0.8, worn);
+  }
+
+  // Tower set forward of the cabin, with two different truss widths.
+  const x = -7;
+  box(x, 49, 3, 23, 4, 20, dark, 1);
+  for (const s of [-1, 1]) {
     for (const z of [-1, 1])
-      tube([side * 10, 51, z * 6], [side * 2.5, 92, z * 2], 1.8, z > 0 ? gilt : bronze);
-    tube([side * 10, 52, 6], [-side * 6.6, 70, 4], 1.2, brass);
-    tube([side * 6.6, 70, 4], [-side * 3.6, 86, 2.5], 1.1, brass);
+      rod([x + 10 * s, 50, 3 + 8 * z], [x + 2 * s, 94, 3 + 2 * z], 1.4, z === 1 ? edge : brass);
+    rod([x + 10 * s, 51, 11], [x - 7 * s, 68, 8.5], 1.05, brass);
+    rod([x + 7 * s, 68, 8.5], [x - 4 * s, 83, 6.5], 0.95, brass);
+    rod([x + 10 * s, 51, -5], [x + 7 * s, 68, 8.5], 1, worn);
   }
-  block(0, 70, 0, 20, 3, 14, bronze);
-  block(0, 86, 0, 13, 2, 10, brass);
-  block(0, 92, 0, 10, 5, 9, garnet);
-  block(0, 95, 0, 11.5, 2, 10, gilt);
+  box(x, 67, 3, 19, 4, 16, steel, 1);
+  box(x, 69, 3, 20, 1.5, 17, edge, 0.65);
+  box(x, 83, 3, 12, 2, 10, worn, 0.7);
+  box(x, 94, 3, 10, 4, 9, dark, 1);
+  box(x, 96, 3, 11, 1.5, 10, brass, 0.65);
+  turn(x, 96, 3, brass, [
+    [2.4, 0],
+    [1.6, 2],
+    [1.5, 4],
+    [0, 4],
+  ]);
 
-  // Keep space between the crane and the hanging block.
-  collar(23, 55, -2, 7, 8, bronze);
-  block(22, 61, -2, 16, 6, 14, garnet);
-  block(22, 64, -2, 18, 2, 15, gilt);
-  const tip: Point = [45.5, 84, -2];
-  tube([17, 64, -2], tip, 1.9, gilt);
-  tube([28, 64, -2], tip, 1.45, brass);
-  tube([28, 72, -2], [34, 71, -2], 1.15, brass);
-  tube([45.5, 68, -2], tip, 0.95, gilt);
-  collar(45.5, 84, -2, 2.2, 4, gilt);
-  collar(45.5, 68, -2, 2.3, 4.5, brass);
+  // Cabin, stacks and paired tanks.
+  box(12, 54, 4, 17, 13, 21, steel, 1.6);
+  box(12, 56, 4, 17.6, 3.8, 21.6, cut);
+  for (const i of [6, 10, 14, 18]) box(i, 56, 15, 1.2, 4.3, 1, brass);
+  box(12, 61, 4, 19, 3, 23, steel, 1.2);
+  for (const i of [9, 16])
+    turn(i, 62, -2, brass, [
+      [1.7, 0],
+      [1.7, 7],
+      [2, 7],
+      [2, 8.5],
+      [0.7, 8.5],
+    ]);
+  for (const z of [2, 12]) {
+    turn(-25, 47, z, pale, [
+      [4, 0],
+      [4, 11],
+      [3, 13],
+      [1.4, 13.8],
+      [0, 13.8],
+    ]);
+    turn(-25, 51, z, worn, [
+      [4.3, 0],
+      [4.3, 1.8],
+      [4, 2],
+    ]);
+  }
+  // Crane on a swivelling pedestal, with a drop clear of the deck.
+  turn(24, 47, -6, brass, [
+    [6, 0],
+    [4, 5],
+    [4, 10],
+    [6, 10],
+    [6, 12],
+    [0, 12],
+  ]);
+  box(24, 60, -6, 13, 6, 11, dark, 1.7);
+  box(24, 63, -6, 15, 2, 12, brass, 0.75);
+  const tip: Point = [46, 83, -17];
+  rod([18, 63, -6], tip, 1.4, edge);
+  rod([29, 63, -6], tip, 1.4, brass);
+  rod([27, 69.5, -9.5], [34, 69, -9.5], 1, brass);
+  rod([34, 69, -9.5], [35, 75, -12.5], 0.95, brass);
+  rod(tip, [46, 63, -17], 0.8, brass);
+  turn(46, 81, -17, brass, [
+    [2, 0],
+    [2, 3],
+    [0, 4],
+  ]);
+  turn(46, 59, -17, brass, [
+    [0.9, 0],
+    [2.5, 1.6],
+    [2.5, 4.4],
+    [1, 5.6],
+  ]);
 
-  // Bake in the three-quarter view. ShelfMap sets the mesh rotation each frame.
+  // Bake in the turn only. The caller supplies the pitch and screen scale.
   const geometry = mergeGeometries(parts);
-  geometry.rotateY(-0.22).scale(0.01, 0.01, 0.01);
+  geometry.rotateY(-0.55).scale(0.01, 0.01, 0.01);
   return new Mesh(
     geometry,
     new MeshStandardMaterial({
       vertexColors: true,
-      metalness: 0.54,
-      roughness: 0.35,
-      emissive: 0x1c1007,
+      metalness: 0.87,
+      roughness: 0.385,
+      envMapIntensity: 1.38,
+      transparent: true,
     }),
   );
 }
