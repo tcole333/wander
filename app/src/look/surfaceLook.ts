@@ -45,6 +45,8 @@ import {
   createClimateUniforms,
   registerClimate,
 } from './climateHook';
+import { EventNameLayer } from './eventNames';
+import { EVENT_NAMES_LIGHT, EVENT_NAMES_PARS } from './eventNames.glsl';
 import { lookFragment } from './lookFragment.glsl';
 import { LOOK_VERTEX_MAIN, LOOK_VERTEX_PARS } from './lookVertex.glsl';
 import {
@@ -202,6 +204,7 @@ export const createSurfaceLook: CreateSurfaceLook = (pools, surface, options = {
   const nameSet = steps ? (options.names ?? null) : null;
   const seaNames = new SeaNameLayer(options.marks ?? null, nameSet);
   const marks = options.marks ? new MarkLayer(() => seaNames.glyphCells) : null;
+  const eventNames = marks ? new EventNameLayer() : null;
   const names = nameSet
     ? new StateNameLayer(
         () => seaNames.nameGlyphs,
@@ -223,6 +226,7 @@ export const createSurfaceLook: CreateSurfaceLook = (pools, surface, options = {
     ...routes,
     ...seaNames.uniforms,
     ...marks?.uniforms,
+    ...eventNames?.uniforms,
     ...names?.uniforms,
     ...options.thematic,
     ...options.settlement,
@@ -277,6 +281,10 @@ export const createSurfaceLook: CreateSurfaceLook = (pools, surface, options = {
         kLand: flat ? 0 : Number(params.kLand),
         kSea: flat || params.bathymetry !== true ? 0 : Number(params.kSea),
       });
+      if (eventNames) {
+        eventNames.place(renderer, view, marks, seaNames);
+        names?.avoid('events', eventNames.screenBoxes());
+      }
     }
     names?.place({ ...view, pixelRatio });
   };
@@ -286,7 +294,7 @@ export const createSurfaceLook: CreateSurfaceLook = (pools, surface, options = {
     shader.fragmentShader = replaceAll(shader.fragmentShader, [
       [
         '#include <common>',
-        `#include <common>\n${fragment.pars}\n${climateFragmentPars(marks !== null, !!options.settlement)}\n${steps ? STEPS_FRAGMENT_PARS : ''}\n${names ? namesFragmentPars(marks !== null) : ''}\n${ASH_FRAGMENT_PARS}\n${ROUTE_FRAGMENT_PARS}`,
+        `#include <common>\n${fragment.pars}\n${climateFragmentPars(marks !== null, !!options.settlement)}\n${steps ? STEPS_FRAGMENT_PARS : ''}\n${names ? namesFragmentPars(marks !== null) : ''}\n${ASH_FRAGMENT_PARS}\n${ROUTE_FRAGMENT_PARS}\n${eventNames ? EVENT_NAMES_PARS : ''}`,
       ],
       [
         '#include <color_fragment>',
@@ -300,7 +308,7 @@ export const createSurfaceLook: CreateSurfaceLook = (pools, surface, options = {
       ],
       [
         '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>\n${fragment.specular}${names ? NAMES_FRAGMENT_LIGHT : ''}`,
+        `#include <lights_fragment_end>\n${fragment.specular}${names ? NAMES_FRAGMENT_LIGHT : ''}${eventNames ? EVENT_NAMES_LIGHT : ''}`,
       ],
     ]);
   };
@@ -353,6 +361,7 @@ export const createSurfaceLook: CreateSurfaceLook = (pools, surface, options = {
     },
     ready: seaNames.ready,
     marks,
+    eventNames,
     names,
     inspectMemory(account) {
       if (steps) account.texture('borders.slots', steps.lookBorderField.value);

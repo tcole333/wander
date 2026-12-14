@@ -18,6 +18,7 @@ import type { SurfaceLayer } from './data/surfaceLayer';
 import type { SurfacePools } from './gpu/surfaceUploads';
 import type { UploadJob } from './gpu/uploadQueue';
 import type { NameGlyphSet } from './look/nameGlyphs';
+import type { EventNameLayer } from './look/eventNames';
 import type { StateNameLayer } from './look/stateNames';
 import type { GlyphSet } from './marks/glyphs';
 import type { MarkLayer } from './marks/marks';
@@ -110,6 +111,7 @@ export interface SurfaceLook {
   marks: MarkLayer | null;
   /** The state names cut into the land, where the look was made with them; otherwise null. */
   names: StateNameLayer | null;
+  eventNames?: EventNameLayer | null;
   dispose(): void;
 }
 
