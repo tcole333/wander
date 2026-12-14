@@ -3,15 +3,22 @@
 import { EVENT_CLASS_SYMBOLS, type EventSymbol } from '../marks/eventSymbols';
 import { dayFromIso, formatHistorical, isoFromDay } from '../story/dates';
 import { HISTORY } from '../time/exploreTime';
+import { ekofisk } from './data/ekofisk';
 import { openings } from './data/openings';
 import { tambora } from './data/tambora';
+
+const symbols = {
+  ...EVENT_CLASS_SYMBOLS,
+  field: { pace: 'infrastructure', glyph: 'oil' },
+  port: { pace: 'infrastructure', glyph: 'city' },
+} as const;
 
 interface Page {
   id: string;
   title: string;
   place: string;
   anchor: string;
-  kind: keyof typeof EVENT_CLASS_SYMBOLS;
+  kind: keyof typeof symbols;
   /** Longitude, latitude in degrees. */
   at: readonly [number, number];
   viewKm: number;
@@ -33,7 +40,9 @@ interface Mention {
   excerpt: string;
 }
 
-export interface Note extends Page, EventSymbol {
+export interface Note extends Page {
+  glyph: EventSymbol['glyph'] | 'oil' | 'city';
+  pace: EventSymbol['pace'];
   day: number;
   /** Inclusive. For a single moment or a representative day, equal to day. */
   endDay: number;
@@ -134,7 +143,7 @@ export function buildCatalog(drafts: readonly Draft[]): Catalog {
     const backlinks: Mention[] = [];
     const note = {
       ...page,
-      ...EVENT_CLASS_SYMBOLS[page.kind],
+      ...symbols[page.kind],
       day,
       endDay: last,
       date: date ?? formatHistorical(day, 'day', last),
@@ -173,4 +182,4 @@ export function buildCatalog(drafts: readonly Draft[]): Catalog {
   return { notes: [...byId.values()], byId, byQid };
 }
 
-export const { notes, byId, byQid } = buildCatalog([...tambora, ...openings]);
+export const { notes, byId, byQid } = buildCatalog([...tambora, ...openings, ...ekofisk]);

@@ -82,7 +82,37 @@ export function illustration(id: string): SVGSVGElement {
   }
   path(ground, 0.54, 0.6);
 
-  if (id === 'tambora') {
+  if (id === 'rotterdam-2-4-a-1973' || id === 'ekofisk') {
+    // A loading crane at the quay, or the cross-braced legs offshore.
+    if (id === 'rotterdam-2-4-a-1973') {
+      path('M48 66H118V76H48M58 66V52L71 45L83 52V66M60 55H79M60 58H79M60 61H79', 1);
+      path(
+        'M82 65L93 41H104L112 65M89 65L98 46L105 65M85 41V35H109V41ZM92 35L99 10L108 35M99 10L160 14L105 37L158 16V33M87 35L99 10M160 14V33L157 36L155 33',
+        1.25,
+      );
+      path(
+        'M120 68H224L216 76H127ZM188 68V56H206V68M185 56H209M195 56V44M135 59V68M131 49H182V59H131ZM131 49L157 36L182 49',
+        1,
+        1,
+        paper,
+      );
+      for (let x = 131; x < 180; x += 10) path(`M${x} 49l10 10v-10l-10 10`);
+      path('M126 71H218M128 74H216M190 60H204M190 63H204', 1.5);
+    } else {
+      path(
+        'M107 43H191V48H107ZM114 43V31H136V43M143 43L150 6L158 43M146 26L155 34L145 40M161 43V34H187V43M176 34V26L213 12L177 30M211 14V32M106 46H190M115 37H134M161 39H187',
+        1.6,
+      );
+      for (const x of [120, 153])
+        path(`M${x} 77l4 -29h19l3 29M${x} 77l22 -29l-18 0l22 29M${x} 62h24`, 1.4);
+    }
+    for (let i = 0; i < 62; i++)
+      path(
+        `M${point(46 + random() * 190, 77 + random() * 11)}h${(4 + random() * 18).toFixed(1)}`,
+        0.65,
+        0.6,
+      );
+  } else if (id === 'tambora') {
     ridge([
       [13, 78],
       [48, 68],

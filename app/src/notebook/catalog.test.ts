@@ -25,6 +25,17 @@ test('a page owns its date and location, with or without a matching event', () =
   expect(byQid.get(920107)?.endDay).toBe(dayFromIso('1815-06-19'));
 });
 
+test('the deck links a field with a port without claiming an indexed event', () => {
+  const field = byId.get('ekofisk')!;
+  const port = byId.get('rotterdam-2-4-a-1973')!;
+  expect([field.qid, port.qid]).toEqual([undefined, undefined]);
+  expect(field.backlinks[0]?.from).toBe(port.id);
+  expect(port.backlinks[0]?.from).toBe(field.id);
+  expect(port.date).toBe('1973');
+  expect(port.at).toEqual([4.48, 51.92]);
+  expect(field.day).toBe(dayFromIso('1973-07-01'));
+});
+
 test('the opening notes lead to the other side of each account', () => {
   expect(byQid.get(191055)?.id).toBe('lisbon');
   expect(byQid.get(48314)?.id).toBe('waterloo');
