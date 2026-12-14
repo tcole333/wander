@@ -413,6 +413,8 @@ async function assemble(
         opening: openingForDive(location, choice.opening),
         root: host,
         canvas: renderer.domElement,
+        renderer,
+        onReach: cardReachChanged,
         chrome: [...(chrome?.parts ?? []), ...(ground?.chrome ?? [])],
         control,
         sound,

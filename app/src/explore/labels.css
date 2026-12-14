@@ -403,3 +403,59 @@
     animation: none;
   }
 }
+
+/* The inscription on the globe gives the short place name. The opening line and
+   the way into the book share one small pool of shade beside it. */
+.xl-plate.is-pinned.has-note {
+  padding: 10px 12px;
+  border: none;
+  outline: 0;
+  background: none;
+  box-shadow: none;
+  color: #f9ebce;
+  text-shadow:
+    0 1px 3px #120c04,
+    0 0 6px #160b02;
+  isolation: isolate;
+}
+.xl-plate.has-note::before {
+  content: '';
+  position: absolute;
+  inset: -32px -39px;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse closest-side, #110a03df 24%, #130c05b8 61%, transparent);
+}
+.has-note .xl-line {
+  font: 400 16px/1.32 var(--reading);
+  background: none;
+  margin-bottom: 6px;
+  padding: 0;
+}
+.has-note .xl-date {
+  color: #f5dab1;
+  text-shadow: inherit;
+  background: none;
+}
+.has-note .xl-line + .xl-name,
+.has-note .xl-parent {
+  display: none;
+}
+.wu .has-note .xl-read {
+  font-size: 13px;
+  padding: 4px 0;
+  margin-top: 4px;
+  vertical-align: middle;
+}
+.wu .has-note .xl-read:hover {
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.is-reading .xl-plate.has-note,
+.is-reading .xl-clue,
+.is-reading .xl-rim {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}

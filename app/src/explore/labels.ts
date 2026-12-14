@@ -26,10 +26,13 @@ import './labels.css';
 import { tunables } from '../config/tunables';
 import type { EventDescription } from '../events/describe';
 import type { EventMark } from '../events/query';
+import type { EventName, EventNameLayer } from '../look/eventNames';
+import { byQid, type Note } from '../notebook/catalog';
+import { bookIcon } from '../notebook/notebook';
 import type { MarkSpan, PlacedMark } from '../marks/marks';
 import { EMBER_RING } from '../marks/marks.glsl';
 import type { Precision } from '../story/dates';
-import { el } from '../story/ui/dom';
+import { button, el } from '../story/ui/dom';
 import { EVENTS_LIST, PART_OF } from './copy';
 import { EventClue, type Trail } from './eventClue';
 import { markIdOf, markQid, qidNumber, type EventLabel, type FocalEvent } from './exploreEvents';
@@ -72,6 +75,14 @@ export interface LabelEvents {
 
 export interface LabelsParts {
   events: LabelEvents;
+  names?: EventNameLayer | null;
+  notes?: {
+    open: (note: Note) => void;
+    reading(): boolean;
+    scene(): Note | undefined;
+    clear(): void;
+    hit(x: number, y: number): boolean;
+  };
   /** The globe's canvas, whose marks the pointer hovers and clicks. */
   canvas: HTMLElement;
   /** Keep zooming the globe when a plate slides under the pointer. */
@@ -142,8 +153,10 @@ class Plate {
   set(
     text: PlateText & { line?: string; source?: PinnedText['source'] },
     view?: { width: number; height: number },
+    note?: Note,
+    read?: (note: Note) => void,
   ): void {
-    const key = JSON.stringify(text);
+    const key = JSON.stringify(text) + (note?.id ?? '');
     // The compact plate can wrap onto more lines when the window changes shape.
     const viewport = view ? view.width + 'x' + view.height : '';
     const resized = viewport !== this.#viewport;
@@ -163,12 +176,18 @@ class Plate {
       parent.append(el('span', 'xl-part-of', PART_OF), el('span', 'xl-parent-name', text.parent));
       parts.push(parent);
     }
-    if (text.source) {
+    if (text.source && !note) {
       const link = el('a', 'xl-source', text.source.title);
       link.href = text.source.url;
       link.target = '_blank';
       link.rel = 'noopener';
       parts.push(link);
+    }
+    this.element.classList.toggle('has-note', !!note);
+    if (note && read) {
+      const open = button('xl-read', 'Read in field notes', () => read(note));
+      open.append(bookIcon(), 'Read in field notes');
+      parts.push(open);
     }
     this.element.replaceChildren(...parts);
     this.#measure();
@@ -213,6 +232,8 @@ export class ExploreLabels {
   /** The listbox, the live region and the plates: first in Explore's layer. */
   readonly element = el('div', 'xl');
   readonly #events: LabelEvents;
+  readonly #names: LabelsParts['names'];
+  readonly #notes: LabelsParts['notes'];
   readonly #canvas: HTMLElement;
   readonly #openings: ReadonlyMap<number, Opening>;
   readonly #panels: () => readonly Element[];
@@ -256,6 +277,8 @@ export class ExploreLabels {
 
   constructor({
     events,
+    names,
+    notes,
     canvas,
     onWheel,
     trail,
@@ -264,6 +287,8 @@ export class ExploreLabels {
     view = windowSize,
   }: LabelsParts) {
     this.#events = events;
+    this.#names = names;
+    this.#notes = notes;
     this.#canvas = canvas;
     this.#openings = new Map(openings.map((opening) => [qidNumber(opening.qid), opening]));
     this.#panels = panels;
@@ -324,10 +349,17 @@ export class ExploreLabels {
   pin(id: string): void {
     const mark = this.#events.event(id);
     if (mark === undefined) return;
-    if (this.#clue?.follow(markQid(id))) return;
-    if (this.#pinned !== markQid(id)) this.#trail?.clear();
+    const qid = markQid(id);
+    const note = byQid.get(qid);
+    // Capture the previous view before handing the pin to another page.
+    if (this.#notes && note && (this.#pinned === qid || this.#notes.reading())) {
+      this.#notes.open(note);
+      if (this.#pinned === qid) return;
+    }
+    if (!this.#notes?.reading() && this.#clue?.follow(qid)) return;
+    if (this.#pinned !== qid) this.#trail?.clear();
     // A mark the lock draws is the focal opening's already.
-    if (mark === null) this.#pinQid(markQid(id));
+    if (mark === null) this.#pinQid(qid);
     else this.pinEvent(mark.qid, { t0: mark.t0, t1: mark.t1 });
   }
 
@@ -340,6 +372,7 @@ export class ExploreLabels {
 
   /** Unpins the pinned event, which is focal no more. */
   unpin(): void {
+    this.#notes?.clear();
     const qid = this.#pinned;
     if (qid === null) return;
     this.#trail?.clear();
@@ -382,6 +415,7 @@ export class ExploreLabels {
   /** Stops picking: the plates go, and nothing is hovered. */
   leave(): void {
     this.#left = true;
+    this.#names?.set([]);
     this.#listeners.abort();
     this.#events.hover(null);
     this.#hovered = null;
@@ -400,6 +434,7 @@ export class ExploreLabels {
 
   #pinQid(qid: number): void {
     if (this.#left) return;
+    this.#notes?.clear();
     this.#pinned = qid;
     this.#unread = true;
   }
@@ -433,6 +468,11 @@ export class ExploreLabels {
         if (!press || press.button !== 0 || !this.#landed || event.button !== 0) return;
         if (Math.hypot(event.clientX - press.x, event.clientY - press.y) >= CLICK_PX) return;
         const id = this.#events.hit(event.clientX, event.clientY);
+        const scene = this.#notes?.scene();
+        if (scene && this.#notes?.hit(event.clientX, event.clientY)) {
+          this.#notes.open(scene);
+          return;
+        }
         if (id) this.pin(id);
         else this.unpin();
       },
@@ -454,7 +494,7 @@ export class ExploreLabels {
       (event) => {
         if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
         if (event.metaKey || event.ctrlKey || event.altKey) return;
-        if (this.#pinned === null || !this.#pinPlate.shown) return;
+        if (!this.#notes?.scene() && (this.#pinned === null || !this.#pinPlate.shown)) return;
         this.unpin();
         event.preventDefault();
       },
@@ -640,7 +680,10 @@ export class ExploreLabels {
       this.#landed && this.#pointer && !this.#press
         ? this.#events.hit(this.#pointer.x, this.#pointer.y)
         : null;
-    this.#canvas.classList.toggle('is-over-mark', pointed !== null);
+    this.#canvas.classList.toggle(
+      'is-over-mark',
+      pointed !== null || !!(this.#pointer && this.#notes?.hit(this.#pointer.x, this.#pointer.y)),
+    );
     const keyed = this.#landed && this.#listFocused ? this.#active : null;
     const target = keyed ?? pointed;
     if (target !== this.#candidate) {
@@ -668,7 +711,10 @@ export class ExploreLabels {
     if (described && (!opening || !finer(opening.precision, precisionOf(described.prec)))) {
       return describedText(described);
     }
-    if (!opening) return null;
+    if (!opening) {
+      const note = byQid.get(markQid(id));
+      return note ? { name: note.title, date: note.date } : null;
+    }
     const parent = described?.parent;
     return { ...openingText(opening), ...(parent ? { parent: eventName(parent) } : {}) };
   }
@@ -713,8 +759,13 @@ export class ExploreLabels {
         gap: (mark === focalMark ? EMBER_RING.radius + EMBER_RING.half : 1) * mark.rPx + GAP_PX,
       };
     };
+    const inscriptions =
+      this.#names
+        ?.screenBoxes()
+        .map(({ x0, y0, x1, y1 }) => ({ left: x0, right: x1, top: y0, bottom: y1 })) ?? [];
     const avoid = (own: PlacedMark, other: Box | null): Box[] => [
       ...this.#panelBoxes,
+      ...inscriptions,
       ...(this.#backBox ? [this.#backBox] : []),
       ...(this.#listFocused && this.#captionBox ? [this.#captionBox] : []),
       ...(focalMark && focalMark !== own ? [ember(focalMark)] : []),
@@ -728,10 +779,28 @@ export class ExploreLabels {
     const next = trail && !trail.busy && this.#events.focalNow ? trail.invitation : undefined;
     const target = next && next.from === qid ? placed.get(markIdOf(next.qid)) : undefined;
     const invited = target && target.alpha > 0.5 ? target : null;
-    if (qid !== null && pinnedMark && words) {
+    const note = qid !== null && this.#notes ? byQid.get(qid) : undefined;
+    if (this.#names) {
+      const names: EventName[] = [];
+      const scene = this.#notes?.scene();
+      if (scene) names.push({ text: scene.anchor, at: scene.at, markId: 'note:' + scene.id });
+      if (pinnedMark && words) {
+        const at = this.#events.event(pinnedMark.id)?.at ?? focal?.lock?.at;
+        const text = note?.anchor ?? words.name;
+        // Leave long titles to the plate, where the type can wrap.
+        if (at && text.length <= 26) names.push({ text, at, markId: pinnedMark.id });
+      }
+      if (invited && next) {
+        const text = byQid.get(next.qid)?.anchor ?? eventName(next.label);
+        if (text.length <= 20)
+          names.push({ text, at: next.at, markId: invited.id, secondary: true });
+      }
+      this.#names.set(names);
+    }
+    if (qid !== null && pinnedMark && words && !(note && this.#notes?.reading())) {
       const flags = this.#events.event(pinnedMark.id)?.flags ?? 0;
       const text = pinnedText(words, qid, flags, this.#openings.get(qid));
-      this.#pinPlate.set(text, view);
+      this.#pinPlate.set(text, view, note, this.#notes?.open);
       const neighbours: Box[] = [];
       for (const mark of placed.values()) {
         // Marks below the picking threshold cannot be reached yet (marks.ts, PICK_ALPHA_MIN).

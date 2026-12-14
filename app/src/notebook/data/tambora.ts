@@ -70,7 +70,7 @@ export const tambora = [
     iso: '1816-07-01',
     date: 'Summer 1816',
     at: [6.1833, 46.2203],
-    viewKm: 1370,
+    viewKm: 620,
     kind: 'natural disaster',
     paras: [
       'Rain keeps Mary Godwin, Percy Shelley and Lord Byron indoors for days. Byron proposes that each of them write a ghost story.',

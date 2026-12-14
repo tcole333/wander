@@ -8,7 +8,13 @@ import type { PlacedMark } from '../marks/marks';
 import { dayFromHistorical } from '../story/dates';
 import { byClass, fake, stubDocument, type FakeDocument, type FakeElement } from '../test/fakeDom';
 import type { EventLabel, FocalEvent } from './exploreEvents';
-import { CLICK_PX, ExploreLabels, nearestToward, type LabelEvents } from './labels';
+import {
+  CLICK_PX,
+  ExploreLabels,
+  nearestToward,
+  type LabelEvents,
+  type LabelsParts,
+} from './labels';
 import { openings } from './openings';
 
 const VIEW = { width: 1440, height: 900 };
@@ -113,13 +119,14 @@ let document: FakeDocument;
 /** The window, which hears what bubbles past the canvas. */
 let win: EventTarget;
 
-function setup(shown = SHOWN, panels: Element[] = []) {
+function setup(shown = SHOWN, panels: Element[] = [], notes?: LabelsParts['notes']) {
   const events = fakeEvents(shown);
   const canvas = fake(document.createElement('canvas') as unknown as Element);
   const labels = new ExploreLabels({
     events,
     canvas: canvas as unknown as HTMLElement,
     openings,
+    notes,
     panels: () => panels,
     view: () => VIEW,
   });
@@ -642,6 +649,33 @@ describe('Explore’s labels', () => {
     const option = (list.children as FakeElement[]).find((o) => o.id === 'xl-Q743046');
     expect(option?.textContent).toBe('Russo-Turkish Wars, 18 June 1815');
     expect(list.getAttribute('aria-activedescendant')).toBe('xl-Q743046');
+  });
+
+  it('turns an open notebook before moving the pin, so Back remembers the original seal', () => {
+    const turns: [string, number | null][] = [];
+    const { labels, click, root } = setup(
+      [...SHOWN, { id: 'Q920107', label: 'Wavre', x: 500, y: 400 }],
+      [],
+      {
+        reading: () => true,
+        scene: () => undefined,
+        hit: () => false,
+        clear: () => {},
+        open: (note) => {
+          turns.push([note.id, labels.pinned]);
+        },
+      },
+    );
+    labels.land({ qid: 'Q48314' });
+    click(500, 400);
+    labels.update(0);
+    expect(turns).toEqual([['wavre', 48314]]);
+    expect(labels.pinned).toBe(920107);
+    expect(shown(plate$(root, true))).toBe(false);
+    click(640, 380);
+    labels.update(16);
+    expect(shown(plate$(root, true))).toBe(true);
+    expect(turns).toHaveLength(1);
   });
 
   it('stop picking once Explore leaves, the plates going', () => {

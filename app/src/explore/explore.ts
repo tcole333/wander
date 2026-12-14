@@ -25,6 +25,9 @@
 // runs.
 import '../story/ui/tokens.css';
 import '../story/ui/walkUi.css';
+import type { WebGLRenderer } from 'three';
+import { byQid, type Note } from '../notebook/catalog';
+import { FieldNotebook } from '../notebook/notebook';
 import type { WalkAudio } from '../audio/walkAudio';
 import type { ClockBorders } from '../borders/clockBorders';
 import type { ClimateSource } from '../climate/years';
@@ -40,7 +43,7 @@ import type { LonLat } from '../story/story';
 import { el } from '../story/ui/dom';
 import type { Span } from '../story/ui/format';
 import { ARRIVE_KM } from '../story/ui/meanwhile';
-import { ExploreTime, HISTORY } from '../time/exploreTime';
+import { ExploreTime, HISTORY, tapeWindow } from '../time/exploreTime';
 import { YEAR_DAYS } from '../time/overviewScale';
 import { worldClock, type WorldClock, type WorldTime } from '../time/worldClock';
 import { FreeFlight } from '../view/freeFlight';
@@ -50,7 +53,7 @@ import type { Mode } from '../walk/mode';
 import { ExploreBorders } from './exploreBorders';
 import type { Trail } from './eventClue';
 import { ExploreClimate } from './exploreClimate';
-import { ExploreEvents, focalOf, markIdOf, qidNumber } from './exploreEvents';
+import { ExploreEvents, focalOf, inWindow, markIdOf, qidNumber } from './exploreEvents';
 import { ExploreLabels } from './labels';
 import { ExploreMeanwhile } from './exploreMeanwhile';
 import { openingForDive, openings, type Opening } from './openings';
@@ -109,6 +112,8 @@ export interface ExploreEventsHook {
 
 /** Explore's labels, for scripts. */
 export interface ExploreLabelsHook {
+  /** Number of inscriptions placed on the surface in the last draw. */
+  inscriptions(): number;
   /** Pins the event of the mark with this id, as a click does, or unpins with null. */
   pin(id: string | null): void;
   /** The pinned event's Q number (`Q…`), or null. */
@@ -139,6 +144,8 @@ export interface ExploreParts {
   root: HTMLElement;
   /** The globe's canvas, whose marks the labels pick; without it (the unit tests), none are. */
   canvas?: HTMLElement;
+  renderer?: WebGLRenderer;
+  onReach?: () => void;
   /** The page's mark and sound knob, which stand over Explore's layer and its plates avoid. */
   chrome?: readonly HTMLElement[];
   control: ViewControl;
@@ -177,6 +184,8 @@ export function worldViewOn([lon, lat]: LonLat, viewKm: number): ViewState {
 export function startExplore({
   root,
   canvas,
+  renderer,
+  onReach,
   chrome = [],
   control,
   sound,
@@ -222,8 +231,11 @@ export function startExplore({
     climate?.end();
     throw error;
   }
+  const curatedQids = [...new Set([...openings.map((o) => qidNumber(o.qid)), ...byQid.keys()])];
   const events =
-    source && client ? new ExploreEvents({ client, marks: source.marks, focal, arrive }) : null;
+    source && client
+      ? new ExploreEvents({ client, marks: source.marks, focal, arrive, curatedQids })
+      : null;
   // Only a deliberate visit leaves a way back. Ordinary pinning starts a new exploration.
   const stops: {
     qid: number;
@@ -288,6 +300,75 @@ export function startExplore({
         () => labels?.listbox ?? null,
       )
     : null;
+  // A scene in an account (a farm, a house) need not have its own entry in the event index.
+  let scene: Note | undefined;
+  function markScene(note?: Note) {
+    if (scene === note) return;
+    scene = note;
+    source?.marks.set(
+      'notebook',
+      note
+        ? [
+            {
+              id: 'note:' + note.id,
+              at: [...note.at],
+              glyph: note.glyph,
+              pace: note.pace,
+              opacity: 1,
+              focal: true,
+            },
+          ]
+        : [],
+    );
+  }
+  const snapshot = () => ({
+    view: { ...control.current },
+    time: clock.state(),
+    focal: events?.focal,
+    pinned: labels?.pinned,
+    scene,
+    stops: [...stops],
+  });
+  const book: FieldNotebook<ReturnType<typeof snapshot>> | null =
+    canvas && events && look
+      ? new FieldNotebook({
+          layer,
+          renderer,
+          reachChanged: onReach,
+          current: () => scene ?? (labels?.pinned ? byQid.get(labels.pinned) : undefined),
+          snapshot,
+          restore(place) {
+            flight = arriving = visitOrigin = null;
+            labels?.unpin();
+            stops.splice(0, stops.length, ...place.stops);
+            control.go(place.view, true);
+            time.seek(place.time.day);
+            time.zoomTo(place.time.spanDays);
+            markScene(place.scene);
+            events.focus(place.focal ?? null);
+            if (place.pinned && place.focal?.span) labels?.pinEvent(place.pinned, place.focal.span);
+          },
+          visit(note) {
+            const [lon, lat] = note.at;
+            travel({ lon, lat, viewKm: note.viewKm, heading: 0, tilt: 0 }, () => {
+              labels?.unpin();
+              trail.clear();
+              time.seek(note.day);
+              markScene(note.qid ? undefined : note);
+              if (note.qid) {
+                const span = { t0: note.day, t1: note.endDay };
+                // Keep the authored location until the index supplies its own mark.
+                events.focus({
+                  qid: note.qid,
+                  span,
+                  lock: { at: [lon, lat], cls: note.kind, soft: false },
+                });
+                labels?.pinEvent(note.qid, span);
+              }
+            });
+          },
+        })
+      : null;
   const labels: ExploreLabels | null =
     events && canvas
       ? new ExploreLabels({
@@ -296,8 +377,19 @@ export function startExplore({
           onWheel: (event) => control.wheel(event),
           trail,
           openings,
+          names: look?.eventNames,
+          notes: book
+            ? {
+                open: (note) => book.open(note),
+                reading: () => !book.element.hidden,
+                scene: () => scene,
+                clear: () => markScene(),
+                hit: (x, y) => !!scene && source?.marks.hit(x, y) === 'note:' + scene.id,
+              }
+            : undefined,
           panels: () => [
             ...ruler.panels,
+            ...(book ? [book.element.hidden ? book.tab : book.element] : []),
             ...(meanwhile ? [meanwhile.element] : []),
             ...(climate?.legend.classList.contains('is-shown') ? [climate.legend] : []),
             ...chrome,
@@ -414,6 +506,7 @@ export function startExplore({
   };
   if (eventsHook) window.__exploreEvents = eventsHook;
   const labelsHook: ExploreLabelsHook | null = labels && {
+    inscriptions: () => look?.eventNames?.screenBoxes().length ?? 0,
     pin: (id) => (id === null ? labels.unpin() : labels.pin(id)),
     pinned: () => (labels.pinned === null ? null : markIdOf(labels.pinned)),
     hovered: () => labels.hovered,
@@ -424,6 +517,7 @@ export function startExplore({
   if (!flight) borders?.landed();
   /** The pinned event's day, which the ruler's bookmark marks: within its first year. */
   const pinnedDay = (): number | null => {
+    if (scene) return scene.day;
     const qid = labels?.pinned ?? null;
     const span = events?.focal?.qid === qid ? events?.focal?.span : undefined;
     if (qid === null || !span) return null;
@@ -446,7 +540,7 @@ export function startExplore({
       landings.add(cb);
       return () => landings.delete(cb);
     },
-    lensShift: () => 0,
+    lensShift: () => book?.lensShift() ?? 0,
     beforeCamera(nowMs, dtS) {
       if (!left) time.tick(nowMs);
       frameS = dtS;
@@ -468,6 +562,13 @@ export function startExplore({
       climate?.update(frameS, fade, time.flying);
       borders?.update(frame, frameS);
       events?.update(frame, clock.state(), nowMs, time.flying, trail.invitation);
+      if (
+        scene &&
+        (events?.focal ||
+          (!time.flying &&
+            !inWindow({ t0: scene.day, t1: scene.endDay }, tapeWindow(clock.state()))))
+      )
+        markScene();
       if (dived && !left)
         meanwhile?.ask(frame, clock.state(), [control.current.lon, control.current.lat]);
     },
@@ -476,6 +577,7 @@ export function startExplore({
       ruler.frame();
       climate?.ui();
       labels?.update(nowMs);
+      book?.update();
       // The state names stand clear of the plates, from the next draw.
       look?.names?.avoid(
         'plates',
@@ -506,6 +608,8 @@ export function startExplore({
       arriving = null;
       landings.clear();
       layer.inert = true;
+      markScene();
+      book?.close();
       keys?.dispose();
       keys = null;
       labels?.leave();
@@ -520,6 +624,8 @@ export function startExplore({
       keys?.dispose();
       keys = null;
       labels?.dispose();
+      markScene();
+      book?.dispose();
       look?.names?.avoid('plates', []);
       events?.dispose();
       borders?.end();
