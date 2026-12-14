@@ -87,6 +87,21 @@ comparison without claiming that one caused the other. Following a suggestion mo
 on arrival. Return restores the previous event, place, zoom and span of time. Every event
 remains open to direct exploration.
 
+### Field Notes
+
+Field Notes are the field guide to Explore. A visitor can start anywhere on the globe.
+Selecting an event while reading turns the guide to that event, even if it has only a name,
+a date and a source in the index. Where a writer has followed the evidence further, a sketch
+or a question in the margin can suggest a place to look next.
+
+At Ekofisk the field produces oil in 1971. The platform in the sketch starts producing in
+1974. How does oil reach the surface in the meantime? A visitor can turn the ruler, compare
+the Energy and Materials notes, follow the deck back to Rotterdam or pick another event
+entirely. Changing readers keeps the same place and time.
+
+Following a link turns the page. **Show on globe** makes the trip. **Back** restores the
+previous view, date, selection and passage. Closing the guide leaves the visitor where they are.
+
 ### Camera
 
 Dragging spins the globe with north kept up. The wheel zooms continuously from the whole
