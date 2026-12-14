@@ -3,10 +3,11 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bench } from 'virtual:casts';
-export function pieces(tools, batch) {
+export function pieces(tools, batch, cast = false) {
   const {
     root,
     box,
+    mesh,
     bead,
     taper,
     rod,
@@ -32,13 +33,45 @@ export function pieces(tools, batch) {
     ochre = metal(0xd28a36),
     red = metal(0x9a1c2c),
     gilt = metal(0xffc363);
-  const paint = metal(0xffffff, 0.32, 0.49, 0.12, { vertexColors: true, side: T.DoubleSide });
-  const edge = metal(0xffffff, 0.72, 0.38, 0.17, { vertexColors: true, side: T.DoubleSide });
+  const paint = metal(0xffffff, cast ? 0.45 : 0.32, cast ? 0.46 : 0.49, cast ? 0.24 : 0.12, {
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  const edge = metal(0xffffff, 0.72, cast ? 0.35 : 0.38, 0.17, {
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
   const cube = (x, y, z, w, h, d, m) => box([x, y + h / 2, z], [w, h, d], m);
   const post = (x, y, z, r, h, m, n = 10, end = r) => taper([x, y, z], [x, y + h, z], r, end, m, n);
   const ball = (x, y, z, r) => bead([x, y, z], [r, r, r], gilt, 8);
+  // The brass option deepens the joint, catches the lamp on a bevel and
+  // leaves the roofs and sails in enamel. Preserve the placement of each part.
+  const patina = metal(0x594031),
+    honey = metal(0xd9a158),
+    satin = metal(0xc28c53);
+  const colors = new Map(
+    [
+      [cream, 0xf6dea5],
+      [lime, 0xe5bd80],
+      [stone, 0xd7b07c],
+      [brick, 0xac5338],
+      [wood, 0x98623b],
+      [blue, 0x30464f],
+      [tile, 0x9b3227],
+      [red, 0x8d1c2d],
+      [ochre, 0xc68c3b],
+      [teal, 0x22685d],
+    ].map(([m, hex]) => [m, new T.Color(hex)]),
+  );
+  const rivet = (x, y, z, r) => mesh(new T.OctahedronGeometry(r), gilt, x, y, z);
+  function shoe(x, y, z, w, d) {
+    box([x, y + 0.013, z], [w + 0.024, 0.049, d + 0.024], patina, 0.008);
+    cube(x, y + 0.029, z, w + 0.018, 0.014, d + 0.018, honey);
+    cube(x, y + 0.043, z, w + 0.007, 0.011, d + 0.008, bronze);
+  }
   function gable(x, y, z, w, h, d, r, body, roof) {
     cube(x, y, z, w, h, d, body);
+    if (cast) shoe(x, Math.max(-0.012, y), z, w, d);
     const top = y + h,
       front = z + d / 2;
     const face = plaque(
@@ -57,21 +90,41 @@ export function pieces(tools, batch) {
     for (const s of BOTH) {
       const side = box(
         [x + (s * w) / 4, top + r / 2, z],
-        [Math.hypot(w / 2, r) + 0.018, 0.012, d + 0.019],
+        [Math.hypot(w / 2, r) + 0.018, cast ? 0.019 : 0.012, d + 0.019],
         roof,
       );
       side.rotation.z = -s * Math.atan2(r, w / 2);
-      rod(
-        [x, top + r + 0.005, front + 0.009],
-        [x + s * (w / 2 + 0.008), top, front + 0.009],
-        0.004,
-        brass,
-        6,
-      );
+      if (cast) {
+        for (const side of BOTH)
+          rod(
+            [x, top + r + 0.009, z + side * (d / 2 + 0.012)],
+            [x + s * (w / 2 + 0.01), top, z + side * (d / 2 + 0.012)],
+            0.006,
+            honey,
+            5,
+          );
+        cube(x + s * (w / 2 + 0.005), top - 0.012, z, 0.019, 0.018, d + 0.032, satin);
+        cube(x + s * (w / 2 - 0.008), y, front, 0.014, h, 0.019, bronze);
+      } else
+        rod(
+          [x, top + r + 0.005, front + 0.009],
+          [x + s * (w / 2 + 0.008), top, front + 0.009],
+          0.004,
+          brass,
+          6,
+        );
       for (const j of [-1, 0, 1])
         cube(x + (s * w) / 2, top - 0.061, z + 0.295 * j * d, 0.009, 0.038, 0.023, dark);
     }
-    cube(x, top + r, z, 0.011, 0.01, d + 0.018, brass);
+    if (cast)
+      rod(
+        [x, top + r + 0.006, z - d / 2 - 0.018],
+        [x, top + r + 0.006, z + d / 2 + 0.018],
+        0.009,
+        gilt,
+        8,
+      );
+    else cube(x, top + r, z, 0.011, 0.01, d + 0.018, brass);
     cube(x, y, front, 0.044, h * 0.66, 0.009, iron);
     cube(x, top + 0.012, front, 0.018, 0.024, 0.01, dark);
   }
@@ -101,12 +154,21 @@ export function pieces(tools, batch) {
     for (const s of BOTH) {
       const x = s * 0.108;
       cube(x, -0.032, 0.093, 0.114, 0.375, 0.129, body);
+      if (cast) {
+        shoe(x, -0.008, 0.093, 0.115, 0.133);
+        for (const j of BOTH) cube(x + j * 0.05, 0.018, 0.154, 0.013, 0.307, 0.018, satin);
+        cube(x, 0.335, 0.093, 0.138, 0.016, 0.154, gilt);
+      }
       for (const y of [0.091, 0.216, 0.322])
         cube(x, y, 0.093, 0.121, 0.017, 0.135, body === brick ? lime : bronze);
       for (const j of BOTH) cube(x + j * 0.024, 0.253, 0.161, 0.023, 0.053, 0.008, iron);
       for (const j of BOTH) cube(x + 0.059 * s, 0.253, 0.093 + j * 0.025, 0.008, 0.053, 0.02, iron);
       post(x, 0.343, 0.093, 0.125, 0.137, roof, 4, 0.006).rotation.y = pi / 4;
-      ball(x, 0.489, 0.093, 0.012);
+      ball(x, 0.489, 0.093, cast ? 0.016 : 0.012);
+      if (cast)
+        for (const j of BOTH)
+          for (const k of BOTH)
+            rod([x, 0.489, 0.093], [x + j * 0.09, 0.343, 0.093 + k * 0.09], 0.005, brass, 6);
     }
     cube(0, 0, 0.14, 0.072, 0.157, 0.009, iron);
     post(0, 0.389, -0.122, 0.006, 0.094, gilt, 6);
@@ -114,6 +176,15 @@ export function pieces(tools, batch) {
   }
   function keep() {
     cube(0, -0.05, 0, 0.258, 0.534, 0.253, brick);
+    if (cast) {
+      shoe(0, 0, 0, 0.258, 0.253);
+      for (const i of BOTH)
+        for (const j of BOTH) cube(0.122 * i, 0, 0.12 * j, 0.023, 0.469, 0.023, satin);
+      for (const y of [0.094, 0.325, 0.448]) cube(0, y, 0, 0.279, 0.014, 0.278, honey);
+      cube(0, 0.468, 0, 0.29, 0.019, 0.29, bronze);
+      for (const s of BOTH)
+        for (const i of [-1, 0, 1]) cube(i * 0.093, 0.526, s * 0.119, 0.053, 0.011, 0.04, gilt);
+    }
     for (const y of [0.024, 0.162, 0.452])
       cube(0, y, 0, 0.269, 0.022, 0.266, y > 0.4 ? gilt : stone);
     for (const s of BOTH) {
@@ -137,6 +208,15 @@ export function pieces(tools, batch) {
         0.26;
   }
   function quay() {
+    if (cast) {
+      cube(0, -0.03, 0, 0.34, 0.062, 0.438, patina);
+      for (const s of BOTH) {
+        cube(0, 0.012, 0.216 * s, 0.341, 0.018, 0.012, honey);
+        cube(0, 0.038, 0.205 * s, 0.341, 0.011, 0.024, satin);
+        for (let j = -1; j <= 1; j++) rivet(j * 0.133, 0.05, 0.203 * s, 0.011);
+        cube(0.163 * s, 0.028, 0, 0.009, 0.018, 0.416, brass);
+      }
+    }
     for (let i = -5; i <= 5; i++) cube(i * 0.031, 0.02, 0, 0.03, 0.022, 0.42, wood);
     for (const s of BOTH) {
       cube(0.135 * s, 0.003, 0, 0.04, 0.022, 0.438, bronze);
@@ -185,6 +265,26 @@ export function pieces(tools, batch) {
           6,
         );
     }
+    if (cast)
+      for (const s of BOTH) {
+        for (const f of [0.22, 0.8])
+          wire(
+            Array.from({ length: 17 }, (_, i) => {
+              const [x, y, z] = line(i / 16, f);
+              return [x, y, z * s];
+            }),
+            f < 0.5 ? 0.008 : 0.007,
+            f < 0.5 ? bronze : honey,
+            18,
+            5,
+          );
+        for (let i = 2; i < 15; i++) {
+          const [x, y, z] = line(i / 16, 0.64);
+          rivet(x, y, z * s, 0.009);
+        }
+        const [x, y] = line(s < 0 ? 0 : 1, 1);
+        rod([x * 0.842, 0.014, 0], [x, y + 0.024, 0], 0.011, gilt);
+      }
     sheet(
       1,
       22,
@@ -217,6 +317,26 @@ export function pieces(tools, batch) {
         10,
         5,
       );
+    if (cast) {
+      for (const t of [0, 1])
+        wire(
+          Array.from({ length: 10 }, (_, j) => billow(t, j / 9)),
+          0.006,
+          honey,
+          12,
+          6,
+        );
+      for (let i = 1; i <= 6; i++)
+        wire(
+          Array.from({ length: 10 }, (_, j) => billow(i / 7, j / 9)),
+          0.0026,
+          brass,
+          8,
+          4,
+        );
+      rod([-0.29, 0.646, 0], [0.29, 0.646, 0], 0.014, brass);
+      for (const s of BOTH) ball(0.287 * s, 0.646, 0, 0.015);
+    }
     sheet(
       2,
       8,
@@ -252,6 +372,16 @@ export function pieces(tools, batch) {
     for (let i = -1; i <= 1; i++) cube(i * 0.097, 0.039, 0, 0.034, 0.012, 0.132, ochre);
   }
   function bank() {
+    if (cast) {
+      post(0, -0.068, 0, 0.373, 0.096, patina, 32, 0.36);
+      post(0, 0.018, 0, 0.364, 0.019, brass, 32, 0.354);
+      post(0, 0.035, 0, 0.354, 0.036, bronze, 32, 0.339);
+      post(0, 0.066, 0, 0.344, 0.021, honey, 32, 0.338);
+      for (let i = 0; i < 18; i++) {
+        const a = (i * 2 * pi) / 18;
+        rivet(0.333 * Math.sin(a), 0.084, 0.333 * Math.cos(a), 0.012);
+      }
+    }
     post(0, -0.064, 0, 0.345, 0.144, bronze, 22, 0.311);
     post(0, 0.074, 0, 0.312, 0.021, brass, 22, 0.302);
     post(0, 0.092, 0, 0.3, 0.02, stone, 22);
@@ -313,13 +443,19 @@ export function pieces(tools, batch) {
     root.clear();
     const surfaces = new Map();
     for (const { material, geometry } of split.children) {
-      const finish = [brass, gilt, bronze].includes(material) ? edge : paint;
+      const finish = [brass, gilt, bronze, honey, satin].includes(material) ? edge : paint;
+      const color = (cast && colors.get(material)) || material.color;
       const rgb = new T.BufferAttribute(
         new Float32Array(geometry.attributes.position.count * 3),
         3,
       );
-      for (let i = 0; i < rgb.count; i++)
-        rgb.setXYZ(i, material.color.r, material.color.g, material.color.b);
+      for (let i = 0; i < rgb.count; i++) {
+        const shade =
+          cast && finish === paint
+            ? 0.75 + 0.25 * Math.min(1, Math.max(0, geometry.attributes.position.getY(i) / 0.105))
+            : 1;
+        rgb.setXYZ(i, color.r * shade, color.g * shade, color.b * shade);
+      }
       geometry.setAttribute('color', rgb);
       if (!surfaces.has(finish)) surfaces.set(finish, []);
       surfaces.get(finish).push(geometry);

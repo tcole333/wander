@@ -125,8 +125,8 @@ function progress([a, b, c, d], y) {
 }
 export function sound(tools, batch) {
   const model = new T.Group(),
-    build = pieces(tools, batch),
     rows = layout();
+  const shadeStrength = { value: 0.68 };
   model.name = 'Øresund';
   const inv = frame(patch.at).scale(new T.Vector3().setScalar(patch.scale)).invert();
   const stations = sites.map((site) => {
@@ -147,11 +147,15 @@ export function sound(tools, batch) {
     groups.get(row.name).push(row);
   }
   const types = [];
-  for (const [name, instances] of groups) {
-    const meshes = build(name, instances.length);
-    const first = model.children.length;
-    model.add(...meshes);
-    types.push({ instances, meshes, first });
+  // Keep both finishes resident for an immediate comparison. Only one draws.
+  for (const cast of [false, true]) {
+    const build = pieces(tools, batch, cast);
+    for (const [name, instances] of groups) {
+      const meshes = build(name, instances.length);
+      const first = model.children.length;
+      model.add(...meshes);
+      types.push({ cast, instances, meshes, first });
+    }
   }
   const ui = controls(sites);
   const transform = new T.Object3D(),
@@ -161,7 +165,8 @@ export function sound(tools, batch) {
   function tick(proxy, status) {
     const year = ui.currentYear(),
       factor = ui.factor();
-    const state = year + '-' + factor;
+    const brass = ui.brass(),
+      state = year + '-' + factor + '-' + brass;
     if (state === previous) return false;
     previous = state;
     const active = year >= 1150 && year < 1501;
@@ -173,10 +178,20 @@ export function sound(tools, batch) {
     status.factor = factor;
     status.draws = 0;
     status.visibleTriangles = 0;
-    let dirty = false;
-    for (const { instances, meshes, first } of types) {
+    const switched = brass !== status.brass;
+    status.brass = brass;
+    shadeStrength.value = brass ? 0.78 : 0.68;
+    let dirty = switched;
+    for (const { cast, instances, meshes, first } of types) {
+      if (cast !== brass) {
+        if (switched)
+          meshes.forEach((mesh, j) => {
+            mesh.visible = proxy.children[first + j].visible = false;
+          });
+        continue;
+      }
       let count = 0,
-        changed = false;
+        changed = switched;
       for (const row of instances) {
         const { i, dates, s, x, y, z, angle } = row;
         const station = stations[i];
@@ -231,5 +246,5 @@ export function sound(tools, batch) {
     status.sites = onMap;
     ui.draw(onMap, view);
   }
-  return { model, tick, project, start: () => ui.start(patch), hide: ui.hide };
+  return { model, tick, project, shadeStrength, start: () => ui.start(patch), hide: ui.hide };
 }

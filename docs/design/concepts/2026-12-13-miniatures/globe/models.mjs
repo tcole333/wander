@@ -694,10 +694,11 @@ export function study({ renderer, museum, look }) {
       studyShadow: { value: fromLamp },
       studyDepth: { value: depth.depthTexture },
       studyOn: enabled,
+      studyDark: changing?.shadeStrength ?? { value: 0.68 },
       studySpan,
     });
     shader.fragmentShader =
-      'uniform mat4 studyAnchor, studyShadow;\nuniform sampler2D studyDepth;\nuniform float studyOn;\nuniform vec4 studySpan;\n' +
+      'uniform mat4 studyAnchor, studyShadow;\nuniform sampler2D studyDepth;\nuniform float studyOn;\nuniform float studyDark;\nuniform vec4 studySpan;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
@@ -716,7 +717,7 @@ export function study({ renderer, museum, look }) {
           if(s.z<1.0 && all(lessThan(abs(uv-.5),vec2(.499)))) shade+=smoothstep(${regional ? '.00005,.00024' : '.0002,.0018'},s.z-d);
         }
         float contact=${contact};
-        outgoingLight*=(1.-.68*shade/24.)*(1.-.68*contact);
+        outgoingLight*=(1.-studyDark*shade/24.)*(1.-.68*contact);
       }
     }
     #include <opaque_fragment>`,

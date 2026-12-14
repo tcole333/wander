@@ -9,13 +9,18 @@ const { createServer } = await import(pathToFileURL(require.resolve('vite')));
 const { startDataServer } = await import(pathToFileURL(resolve('scripts/dataServer.ts')));
 const { dayFromHistorical } = await import(pathToFileURL(resolve('src/story/dates.ts')));
 const args = process.argv.slice(2),
-  region = args.includes('--sound'),
-  live = !args.length || (region && args.length === 1);
+  cast = args.includes('--brass'),
+  region = args.includes('--sound') || cast,
+  live = !args.length || (region && !args.includes('--stills') && !args.includes('--film'));
 if (!live && !args.some((arg) => ['--stills', '--film'].includes(arg)))
   throw Error('Use --stills or --film with --sound, harbor or town');
 const output = resolve(
   process.env.WANDER_STUDY_OUTPUT ||
-    (region ? '../build/miniatures/sound' : '../build/miniatures/growth'),
+    (cast
+      ? '../build/miniatures/brass'
+      : region
+        ? '../build/miniatures/sound'
+        : '../build/miniatures/growth'),
 );
 const data = await startDataServer({ profile: 'global', repo: resolve('..'), port: 0 });
 const urlFor = (kind) =>
@@ -23,19 +28,23 @@ const urlFor = (kind) =>
   encodeURIComponent(data.url) +
   '&study=' +
   kind +
-  (live ? '&live=1' : '');
+  (live ? '&live=1' : '') +
+  (kind === 'sound' && cast ? '&finish=brass' : '');
 const server = await createServer({
   logLevel: 'error',
-  server: { host: '127.0.0.1', port: region ? 5188 : live ? 5187 : 0, open: false, hmr: false },
+  server: { host: '127.0.0.1', port: live ? (region ? 5188 : 5187) : 0, open: false, hmr: false },
   plugins: [
     studyPlugin,
     {
       name: 'study-links',
       configureServer(s) {
         s.middlewares.use((req, res, next) => {
-          if (['/', '/harbor', '/town', '/sound'].includes(req.url)) {
+          if (['/', '/harbor', '/town', '/sound', '/brass'].includes(req.url)) {
             res.writeHead(302, {
-              Location: urlFor(req.url === '/' ? (region ? 'sound' : 'harbor') : req.url.slice(1)),
+              Location:
+                req.url === '/brass'
+                  ? urlFor('sound') + (cast ? '' : '&finish=brass')
+                  : urlFor(req.url === '/' ? (region ? 'sound' : 'harbor') : req.url.slice(1)),
             });
             res.end();
           } else next();

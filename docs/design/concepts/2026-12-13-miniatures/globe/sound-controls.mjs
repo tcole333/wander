@@ -10,6 +10,7 @@ const begin = date(1150),
   end = date(1500);
 const raf = () => new Promise((done) => requestAnimationFrame(done));
 export function controls(sites) {
+  let brass = new URLSearchParams(location.search).get('finish') === 'brass';
   let clock,
     globe,
     scale = 1,
@@ -108,8 +109,9 @@ export function controls(sites) {
      #sound-panel footer{margin-top:7px;border-top:1px solid #ba905d80;padding-top:7px}
      #sound-panel [data-names]{accent-color:var(--garnet);margin:0 4px 1px 0;vertical-align:middle}
      #sound-panel label{cursor:pointer}
+     #sound-panel .finish{border-top:1px solid #ba905d80;margin-top:7px;padding-top:6px}
      #sound-panel [hidden]{display:none}
-     @media(max-width:1300px),(max-aspect-ratio:3/2){#sound-panel{top:10px;right:61px;transform:scale(.85);transform-origin:top right}}
+     @media(max-width:1340px),(max-aspect-ratio:3/2){#sound-panel{top:10px;right:61px;transform:scale(.85);transform-origin:top right}}
      @media(max-width:800px){#sound-panel{transform:scale(.72);right:45px}}
      </style>
      <header>Øresund <span data-width></span><button data-fold aria-label="Toggle controls" aria-expanded="true">−</button></header>
@@ -120,6 +122,7 @@ export function controls(sites) {
      <nav aria-label="Years">${[1150, 1250, 1350, 1429, 1500].map((y) => '<button data-year="' + y + '">' + y + '</button>').join('')}</nav>
      <footer><button data-reset title="Reset size to 100%">Size · 100%</button><label><input type="checkbox" checked data-names>Names</label></footer>
      <input type="range" aria-label="Miniature size in percent" min="55" max="150" step="5" value="100" data-size>
+     <nav class="finish" aria-label="Finish"><span>Finish</span><button data-cast="no">Original</button><button data-cast="yes">Cast brass</button></nav>
      </div>`;
     document.body.append(panel);
     const $ = (s) => panel.querySelector(s),
@@ -147,6 +150,9 @@ export function controls(sites) {
       event.currentTarget.textContent = body.hidden ? '+' : '−';
       event.currentTarget.setAttribute('aria-expanded', String(!body.hidden));
     };
+    const finishes = panel.querySelectorAll('[data-cast]');
+    for (const b of finishes) b.onclick = () => (brass = b.dataset.cast === 'yes');
+    let lastBrass;
     for (const b of buttons)
       b.onclick = () =>
         viewAt(b.dataset.view, matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -182,6 +188,11 @@ export function controls(sites) {
         const d = Math.min(end, base + ((t - began) * (end - begin)) / 18000);
         clock.seek(d);
         if (d === end) pause();
+      }
+      if (lastBrass !== brass) {
+        for (const b of finishes)
+          b.setAttribute('aria-pressed', String((b.dataset.cast === 'yes') === brass));
+        lastBrass = brass;
       }
       const day = clock.state().day;
       if (day !== prevDay) {
@@ -231,6 +242,7 @@ export function controls(sites) {
       scale: (s) => {
         scale = s;
       },
+      finish: (b) => (brass = b),
       names: (b) => (names = b),
     };
     document.title = 'Øresund · Wander';
@@ -239,5 +251,5 @@ export function controls(sites) {
     if (!location.search.includes('clean=1')) panel();
     window.__placeReady = true;
   }
-  return { start, draw, hide, factor, currentYear };
+  return { start, draw, hide, factor, currentYear, brass: () => brass };
 }

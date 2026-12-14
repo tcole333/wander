@@ -42,7 +42,8 @@ export async function captureSound(p, dir, args) {
     const name = [k, y, Math.round(scale * 100)].join('-');
     await view(k, y, scale);
     await settle();
-    const { year, sites, visibleTriangles, draws, factor, day, view: v } = await inspect();
+    const { year, sites, visibleTriangles, draws, factor, brass, day, view: v } = await inspect();
+    if (brass !== args.includes('--brass')) throw Error('Unexpected finish');
     const { labels, marks } = await p.evaluate(() => ({
       labels: [...document.querySelectorAll('.sound-name')]
         .filter((e) => !e.hidden)
@@ -54,7 +55,7 @@ export async function captureSound(p, dir, args) {
     }));
     if (!sites.length || Math.floor(year) !== y || factor !== scale)
       throw Error('Unexpected year or size ' + name);
-    const state = { year, day, view: v, sites, visibleTriangles, draws, factor, labels };
+    const state = { year, day, brass, view: v, sites, visibleTriangles, draws, factor, labels };
     if (cases[name]) {
       const { marks: old, ...expected } = cases[name];
       if (JSON.stringify(state) !== JSON.stringify(expected))

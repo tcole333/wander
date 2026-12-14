@@ -31,6 +31,33 @@ use an exaggerated size, and the order and duration of individual additions are
 illustrative. They carry no estimates of people, cargo or the number of ships.
 Each site shows one role. A port can also have houses and a town can also have trade.
 
+## The weight of the metal
+
+![The two finishes under the same lamp, with Helsingør and Helsingborg above, Copenhagen and Malmö below](finishes.jpg)
+
+Compare **Original** and **Cast brass** in the panel. The switch holds the camera,
+clock, placement, size and membership of every group still. Open `/brass` for the
+heavier finish or `/sound` for the original on the local study server.
+
+Give each building a dark bronze footing with a narrow catching edge. Use brass on
+the joints, gunwales and rims. Leave the larger painted surfaces in colored enamel.
+The red and green sails still tell the harbors apart. Let the raised edge pick up
+the actual lamp as the globe turns. The deeper shadow is strongest beneath the
+quay and hull. A continuous platform under a whole town would hide the ground
+between the buildings.
+
+The close views benefit most. At the scale of the whole strait, keep the dark base
+and roof color. Fine rivets and the smaller fittings can wait until inspection.
+The brass study uses one level of detail throughout to make those judgments
+possible.
+
+In 1500, the six sites together use 35,116 instanced triangles with the original
+finish and 55,020 with brass. Both use 37 active surface groups before the shadow
+pass. These counts cover the models alone. The study retains both sets of meshes
+in memory to switch instantly and draws only the chosen set. Frame time and memory
+on other devices are open questions. All 60 pairs of stills have matching camera,
+day, model scale, screen centers and sets of objects.
+
 ## What sets the sequence
 
 - [Copenhagen](<https://trap.lex.dk/Middelalderen_i_K%C3%B8benhavn>) grows from a landing into the larger harbor.
@@ -67,7 +94,8 @@ sh scripts/slot.sh heavy node "$study/evolve.mjs" --sound --film
 ```
 
 [The capture script](sound-capture.mjs) writes to `../build/miniatures/sound` or
-`WANDER_STUDY_OUTPUT`. The first command records four views, five dates and three
+`WANDER_STUDY_OUTPUT`. Add `--brass` to either capture for the heavier finish,
+which defaults to `../build/miniatures/brass`. The first command records four views, five dates and three
 sizes. It checks the selected parts, bounds, labels, camera and day on rewind at
 100%. The second records a 37.5 second sequence as 900 JPEGs at 24 fps.
 
