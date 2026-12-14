@@ -77,11 +77,22 @@ shows, and as the visitor zooms into the region the battles take over while the 
 outline and label behind them. Events fade in and out with a little hysteresis so they never
 flicker while scrubbing or zooming. A story's focal events always show.
 
+In Explore, the pin alone burns orange. A few other subjects keep their full contrast.
+Finer events come in more quietly and brighten when pointed at or reached with the keyboard.
+
+Where the index supports a connection, the pin offers one more visit. A pale rim singles out
+the destination when its seal has room. Otherwise a small brass tab can stand by the date or
+the pin. Two battles may share a campaign. Two nearby earthquakes on different days invite
+comparison without claiming that one caused the other. Following a suggestion moves the date
+on arrival. Return restores the previous event, place, zoom and span of time. Every event
+remains open to direct exploration.
+
 ### Camera
 
 Dragging spins the globe with north kept up. The wheel zooms continuously from the whole
-instrument down to island scale; the armillary rings fade as the camera passes through them. Named
-camera views exist only as story beats.
+instrument down to island scale. In Explore the ground under the pointer stays in place.
+Over an event the wheel holds its seal steady. The armillary rings fade as the camera
+passes through them. Named camera views exist only as story beats.
 
 ### Elsewhere
 

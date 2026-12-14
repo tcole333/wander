@@ -45,9 +45,10 @@ import { YEAR_DAYS } from '../time/overviewScale';
 import { worldClock, type WorldClock, type WorldTime } from '../time/worldClock';
 import { FreeFlight } from '../view/freeFlight';
 import type { ViewControl } from '../view/viewControl';
-import type { ViewState } from '../view/viewState';
+import { viewGap, type ViewState } from '../view/viewState';
 import type { Mode } from '../walk/mode';
 import { ExploreBorders } from './exploreBorders';
+import type { Trail } from './eventClue';
 import { ExploreClimate } from './exploreClimate';
 import { ExploreEvents, focalOf, markIdOf, qidNumber } from './exploreEvents';
 import { ExploreLabels } from './labels';
@@ -223,6 +224,62 @@ export function startExplore({
   }
   const events =
     source && client ? new ExploreEvents({ client, marks: source.marks, focal, arrive }) : null;
+  // Only a deliberate visit leaves a way back. Ordinary pinning starts a new exploration.
+  const stops: {
+    qid: number;
+    name: string;
+    span: { t0: number; t1: number };
+    view: ViewState;
+    time: WorldTime;
+  }[] = [];
+  const trail: Trail = {
+    date: ruler.plaque,
+    get previous() {
+      return stops.at(-1);
+    },
+    get busy() {
+      return !!flight || time.moving || !control.settled;
+    },
+    get invitation() {
+      return events?.related.find((event) => !stops.some((stop) => stop.qid === event.qid));
+    },
+    clear: () => {
+      stops.length = 0;
+    },
+    follow(next, name, inView) {
+      const from = events?.focal;
+      if (!from?.span || from.qid !== next.from || trail.busy) return;
+      const stop = {
+        qid: from.qid,
+        name,
+        span: from.span,
+        view: { ...control.current },
+        time: clock.state(),
+      };
+      const [lon, lat] = next.at;
+      // When the destination is already legible, let the light change hands in place.
+      const view = inView
+        ? stop.view
+        : { lon, lat, viewKm: next.kind === 'compare' ? 3000 : 500, tilt: 0, heading: 0 };
+      travel(view, () => {
+        if (labels?.pinned !== from.qid) return;
+        stops.push(stop);
+        time.seek(next.t0);
+        labels.pinEvent(next.qid, { t0: next.t0, t1: next.t1 });
+      });
+    },
+    back() {
+      const stop = stops.at(-1);
+      if (!stop || trail.busy) return;
+      travel(stop.view, () => {
+        if (trail.previous !== stop) return;
+        stops.pop();
+        time.seek(stop.time.day);
+        time.zoomTo(stop.time.spanDays);
+        labels?.pinEvent(stop.qid, stop.span);
+      });
+    },
+  };
   // An emptied Meanwhile hands a keyboard visitor's focus to the events' listbox.
   const meanwhile: ExploreMeanwhile | null = events
     ? new ExploreMeanwhile(
@@ -237,11 +294,12 @@ export function startExplore({
           events,
           canvas,
           onWheel: (event) => control.wheel(event),
+          trail,
           openings,
           panels: () => [
             ...ruler.panels,
             ...(meanwhile ? [meanwhile.element] : []),
-            ...(climate ? [climate.legend] : []),
+            ...(climate?.legend.classList.contains('is-shown') ? [climate.legend] : []),
             ...chrome,
           ],
         })
@@ -268,11 +326,14 @@ export function startExplore({
     ruler.element.after(keys.globe);
     layer.append(keys.caption);
   };
-  /** What a Meanwhile flight's landing does: pins its entry. */
+  // A related visit must yield to manual changes to the ruler or the pin mid-flight.
+  let visitOrigin: { time: WorldTime; pin: number | null } | null = null;
+  /** What the flight does once it lands. */
   let arriving: (() => void) | null = null;
   /** The flight has landed: the dive, its opening pinned, or a flight to a Meanwhile entry. */
   const land = () => {
     flight = null;
+    visitOrigin = null;
     const arrived = arriving;
     arriving = null;
     if (dived) {
@@ -285,13 +346,30 @@ export function startExplore({
     labels?.land(opening);
     for (const landed of [...landings]) landed();
   };
+  // Date, pin and return history change together at landing. Taking over the camera
+  // mid-flight cancels all three. On the same view there is no need for a flight.
+  function travel(view: ViewState, arriveAt: () => void) {
+    if (left || !dived) return;
+    if (reducedMotion() || viewGap(control.current, view) < 0.01) {
+      control.go(view, true);
+      arriveAt();
+    } else {
+      flight = new FreeFlight(control.current, view);
+      visitOrigin = { time: clock.state(), pin: labels?.pinned ?? null };
+      arriving = arriveAt;
+    }
+  }
   /** Flies to a Meanwhile entry's event, 1,500 km wide, pinning it on landing. */
   const flyTo = (event: MeanwhileEvent) => {
     if (left || !dived) return;
     const [lon, lat] = event.at;
     const { tilt, heading } = control.current;
+    visitOrigin = null;
     flight = new FreeFlight(control.current, { lon, lat, viewKm: ARRIVE_KM, tilt, heading });
-    arriving = () => labels?.pinEvent(event.qid, { t0: event.t0, t1: event.t1 });
+    arriving = () => {
+      trail.clear();
+      labels?.pinEvent(event.qid, { t0: event.t0, t1: event.t1 });
+    };
   };
   if (dived) {
     bindKeys();
@@ -303,6 +381,7 @@ export function startExplore({
   // during a flight to a Meanwhile entry takes the view, and nothing is pinned.
   control.onInput = () => {
     if (!flight) return;
+    visitOrigin = null;
     if (dived) [flight, arriving] = [null, null];
     else land();
   };
@@ -357,6 +436,7 @@ export function startExplore({
       if (left) return;
       if (!dived) land();
       labels?.unpin();
+      visitOrigin = null;
       arriving = null;
       flight = reducedMotion() ? null : new FreeFlight(control.current, view);
       if (!flight) control.go(view, true);
@@ -372,6 +452,13 @@ export function startExplore({
       frameS = dtS;
       fade = Math.max(0, Math.min(1, fade + (left ? -dtS : dtS) / GLOW_FADE_S));
       if (!flight) return;
+      if (
+        visitOrigin &&
+        (clock.state() !== visitOrigin.time || time.moving || labels?.pinned !== visitOrigin.pin)
+      ) {
+        control.onInput();
+        return;
+      }
       control.go(flight.step(dtS), true);
       if (flight.done) land();
     },
@@ -380,7 +467,7 @@ export function startExplore({
       // where the flight lands, once it has, so nothing is fetched for eras flown past.
       climate?.update(frameS, fade, time.flying);
       borders?.update(frame, frameS);
-      events?.update(frame, clock.state(), nowMs, time.flying);
+      events?.update(frame, clock.state(), nowMs, time.flying, trail.invitation);
       if (dived && !left)
         meanwhile?.ask(frame, clock.state(), [control.current.lon, control.current.lat]);
     },

@@ -56,3 +56,63 @@ test('wheel zoom keeps Waterloo under the pointer and continues over its plate @
   await settle(page);
   expect(await page.evaluate(() => window.__exploreLabels!.pinned())).toBe('Q48314');
 });
+
+test('changing the date mid-visit cancels the pending arrival @gpu', async ({ page }) => {
+  test.setTimeout(180_000);
+  await start(page);
+  const startDay = await page.evaluate(() => window.__worldTime!.state().day);
+  const clue = page.locator('.xl-clue');
+  await clue.click();
+  await expect(clue).toBeHidden();
+  await page.evaluate(() => window.__worldTime!.pan(1));
+  await expect(clue).toBeVisible();
+  await settle(page);
+  expect(await page.evaluate(() => window.__worldTime!.state().day)).toBe(startDay + 1);
+  expect(await page.evaluate(() => window.__exploreLabels!.pinned())).toBe('Q48314');
+  await expect(page.locator('.xl-back')).toBeHidden();
+});
+
+test('a dated clue previews, follows and restores an Explore visit @gpu', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await start(page);
+  const state = () =>
+    page.evaluate(() => ({
+      pin: window.__exploreLabels!.pinned(),
+      view: window.__wanderView!.view(),
+      time: window.__worldTime!.state(),
+    }));
+  const startAt = await state();
+  const clue = page.locator('.xl-clue');
+  const back = page.locator('.xl-back');
+  await expect(clue).toHaveAccessibleName(/Same day.*Wavre.*Hundred Days/);
+  await clue.hover();
+  await expect(clue.locator('.xl-detail')).toBeVisible();
+  await clue.focus();
+  expect(await state()).toEqual(startAt);
+  await clue.press('Enter');
+  await expect(back).toBeVisible();
+  await settle(page);
+  const wavre = await state();
+  expect(wavre.pin).toBe('Q920107');
+  expect(wavre.time).toEqual(startAt.time);
+  expect(wavre.view.viewKm).toBeLessThan(startAt.view.viewKm);
+  await expect(clue).toHaveAccessibleName(/2 days earlier.*(Quatre Bras|Ligny)/);
+  await clue.click();
+  await settle(page);
+  await expect(back).toHaveAccessibleName(/Wavre/);
+  expect((await state()).time.day).toBe(wavre.time.day - 2);
+  await page.evaluate(() => window.__worldTime!.zoom(0.1));
+  await settle(page);
+  await back.click();
+  await settle(page);
+  expect(await state()).toEqual(wavre);
+  await back.press('Enter');
+  await settle(page);
+  expect(await state()).toEqual(startAt);
+  await expect(back).toBeHidden();
+  await expect(clue).toHaveAccessibleName(/Wavre/);
+  await page.keyboard.press('Escape');
+  await expect(clue).toBeHidden();
+  await expect(back).toBeHidden();
+});

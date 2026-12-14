@@ -31,6 +31,7 @@ import { EMBER_RING } from '../marks/marks.glsl';
 import type { Precision } from '../story/dates';
 import { el } from '../story/ui/dom';
 import { EVENTS_LIST, PART_OF } from './copy';
+import { EventClue, type Trail } from './eventClue';
 import { markIdOf, markQid, qidNumber, type EventLabel, type FocalEvent } from './exploreEvents';
 import type { Opening } from './openings';
 import { placePlate, type Box, type PlateAnchor, type Side } from './platePlacement';
@@ -75,6 +76,7 @@ export interface LabelsParts {
   canvas: HTMLElement;
   /** Keep zooming the globe when a plate slides under the pointer. */
   onWheel?: (event: WheelEvent) => void;
+  trail?: Trail;
   /** The openings, whose lines their pinned plates carry. */
   openings: readonly Opening[];
   /** The panels the plates keep clear of, and the page's chrome, measured as they stand. */
@@ -123,6 +125,7 @@ class Plate {
   box: Box | null = null;
   #key = '';
   #size = { width: 0, height: 0 };
+  #viewport = '';
   #at = '';
 
   constructor(pinned: boolean) {
@@ -136,9 +139,19 @@ class Plate {
   }
 
   /** Its words; its size is measured again when they change, and its side chosen afresh. */
-  set(text: PlateText & { line?: string; source?: PinnedText['source'] }): void {
+  set(
+    text: PlateText & { line?: string; source?: PinnedText['source'] },
+    view?: { width: number; height: number },
+  ): void {
     const key = JSON.stringify(text);
-    if (key === this.#key) return;
+    // The compact plate can wrap onto more lines when the window changes shape.
+    const viewport = view ? view.width + 'x' + view.height : '';
+    const resized = viewport !== this.#viewport;
+    this.#viewport = viewport;
+    if (key === this.#key) {
+      if (resized) this.#measure();
+      return;
+    }
     this.#key = key;
     this.side = null;
     const parts: HTMLElement[] = [];
@@ -158,6 +171,10 @@ class Plate {
       parts.push(link);
     }
     this.element.replaceChildren(...parts);
+    this.#measure();
+  }
+
+  #measure(): void {
     this.#size = { width: this.element.offsetWidth, height: this.element.offsetHeight };
   }
 
@@ -207,6 +224,10 @@ export class ExploreLabels {
   readonly #live = el('div', 'xl-live');
   readonly #pinPlate = new Plate(true);
   readonly #hoverPlate = new Plate(false);
+  readonly #trail?: Trail;
+  readonly #clue?: EventClue;
+  #dateBox?: Box;
+  #backBox?: Box;
   /** The pointer over the canvas, CSS px, or null. */
   #pointer: { x: number; y: number } | null = null;
   /** Where a press on the canvas began, and with which button, while it lasts. */
@@ -233,7 +254,15 @@ export class ExploreLabels {
   #landed = false;
   #left = false;
 
-  constructor({ events, canvas, onWheel, openings, panels, view = windowSize }: LabelsParts) {
+  constructor({
+    events,
+    canvas,
+    onWheel,
+    trail,
+    openings,
+    panels,
+    view = windowSize,
+  }: LabelsParts) {
     this.#events = events;
     this.#canvas = canvas;
     this.#openings = new Map(openings.map((opening) => [qidNumber(opening.qid), opening]));
@@ -253,6 +282,11 @@ export class ExploreLabels {
       this.#hoverPlate.element,
       this.#pinPlate.element,
     );
+    if (trail) {
+      this.#trail = trail;
+      this.#clue = new EventClue(trail, this.#list);
+      this.element.append(this.#clue.rim, this.#clue.link, this.#clue.back);
+    }
     if (onWheel)
       this.element.addEventListener('wheel', onWheel, {
         passive: false,
@@ -290,6 +324,8 @@ export class ExploreLabels {
   pin(id: string): void {
     const mark = this.#events.event(id);
     if (mark === undefined) return;
+    if (this.#clue?.follow(markQid(id))) return;
+    if (this.#pinned !== markQid(id)) this.#trail?.clear();
     // A mark the lock draws is the focal opening's already.
     if (mark === null) this.#pinQid(markQid(id));
     else this.pinEvent(mark.qid, { t0: mark.t0, t1: mark.t1 });
@@ -306,6 +342,7 @@ export class ExploreLabels {
   unpin(): void {
     const qid = this.#pinned;
     if (qid === null) return;
+    this.#trail?.clear();
     this.#pinned = null;
     this.#unread = false;
     if (this.#events.focal?.qid === qid) this.#events.focus(null);
@@ -313,7 +350,12 @@ export class ExploreLabels {
 
   /** The boxes of the plates standing, CSS px: the state names stand clear of them. */
   plateBoxes(): Box[] {
-    return [this.#pinPlate, this.#hoverPlate].flatMap((plate) => (plate.box ? [plate.box] : []));
+    const boxes = [this.#pinPlate, this.#hoverPlate].flatMap((plate) =>
+      plate.box ? [plate.box] : [],
+    );
+    if (this.#clue?.box) boxes.push(this.#clue.box);
+    if (this.#backBox) boxes.push(this.#backBox);
+    return boxes;
   }
 
   /** Every frame, once the marks are placed: hover, options and plates, at `nowMs`. */
@@ -322,11 +364,17 @@ export class ExploreLabels {
     // The focal event dropped (its dates left the tape), or another took its place.
     if (this.#pinned !== null && this.#events.focal?.qid !== this.#pinned) {
       this.#pinned = null;
+      this.#trail?.clear();
       this.#unread = false;
     }
     const placed = new Map(this.#events.placed().map((mark) => [mark.id, mark]));
     this.#syncOptions(placed);
     this.#hover(nowMs);
+    if (this.#clue) {
+      this.#clue.updateBack();
+      if (this.#clue.back.hidden) this.#backBox = undefined;
+      else if (!this.#backBox) this.#backBox = boxOf(this.#clue.back);
+    }
     if (nowMs - this.#measuredMs >= MEASURE_MS) this.#measure(nowMs);
     this.#placePlates(placed);
   }
@@ -341,6 +389,8 @@ export class ExploreLabels {
     this.#caption.classList.remove('is-shown');
     this.#pinPlate.hide();
     this.#hoverPlate.hide();
+    this.#clue?.hide();
+    if (this.#clue) this.#clue.back.hidden = true;
   }
 
   dispose(): void {
@@ -646,7 +696,7 @@ export class ExploreLabels {
     };
     const ember = (mark: PlacedMark): Box => {
       const { x0, y0, x1, y1 } = spanOf(mark);
-      const reach = (EMBER_RING.radius + EMBER_RING.half) * mark.rPx + 2;
+      const reach = (mark === focalMark ? EMBER_RING.radius + EMBER_RING.half : 1) * mark.rPx + 3;
       return {
         left: Math.min(x0, x1) - reach,
         right: Math.max(x0, x1) + reach,
@@ -665,6 +715,7 @@ export class ExploreLabels {
     };
     const avoid = (own: PlacedMark, other: Box | null): Box[] => [
       ...this.#panelBoxes,
+      ...(this.#backBox ? [this.#backBox] : []),
       ...(this.#listFocused && this.#captionBox ? [this.#captionBox] : []),
       ...(focalMark && focalMark !== own ? [ember(focalMark)] : []),
       ...(other ? [other] : []),
@@ -673,10 +724,14 @@ export class ExploreLabels {
     const qid = this.#pinned;
     const pinnedMark = this.#pinnedMark(placed);
     const words = qid !== null && pinnedMark ? this.#textOf(pinnedMark.id) : null;
+    const trail = this.#trail;
+    const next = trail && !trail.busy && this.#events.focalNow ? trail.invitation : undefined;
+    const target = next && next.from === qid ? placed.get(markIdOf(next.qid)) : undefined;
+    const invited = target && target.alpha > 0.5 ? target : null;
     if (qid !== null && pinnedMark && words) {
       const flags = this.#events.event(pinnedMark.id)?.flags ?? 0;
       const text = pinnedText(words, qid, flags, this.#openings.get(qid));
-      this.#pinPlate.set(text);
+      this.#pinPlate.set(text, view);
       const neighbours: Box[] = [];
       for (const mark of placed.values()) {
         // Marks below the picking threshold cannot be reached yet (marks.ts, PICK_ALPHA_MIN).
@@ -684,11 +739,13 @@ export class ExploreLabels {
         const { x, y, rPx } = mark;
         neighbours.push({ left: x - rPx, right: x + rPx, top: y - rPx, bottom: y + rPx });
       }
+      const obstacles = avoid(pinnedMark, null);
+      if (invited) obstacles.push(ember(invited));
       const { side, box } = placePlate(
         anchor(pinnedMark),
         this.#pinPlate.size,
         this.#pinPlate.side,
-        avoid(pinnedMark, null),
+        obstacles,
         view,
         neighbours,
       );
@@ -708,8 +765,10 @@ export class ExploreLabels {
 
     const hovered = this.#hovered;
     const hoveredMark = hovered === null ? undefined : placed.get(hovered);
+    // A duplicate hover plate could displace the link the visitor is about to choose.
+    const showingClue = hoveredMark === invited && !!this.#clue?.box;
     const hoverText =
-      hovered !== null && hoveredMark && markQid(hovered) !== this.#pinned
+      hovered !== null && hoveredMark && !showingClue && markQid(hovered) !== this.#pinned
         ? this.#textOf(hovered)
         : null;
     if (hoveredMark && hoverText) {
@@ -724,6 +783,31 @@ export class ExploreLabels {
       this.#hoverPlate.show(side, box);
       this.#hoverPlate.element.classList.toggle('is-active', hovered === this.#active);
     } else this.#hoverPlate.hide();
+
+    const clue = this.#clue;
+    if (!clue) return;
+    if (
+      !next ||
+      next.from !== qid ||
+      !words ||
+      !this.#pinPlate.box ||
+      !pinnedMark ||
+      !this.#dateBox
+    ) {
+      clue.hide();
+      return;
+    }
+    const blockers = avoid(pinnedMark, this.#hoverPlate.box);
+    for (const mark of placed.values()) {
+      if (mark.alpha >= 0.25 && mark !== invited) blockers.push(ember(mark));
+    }
+    clue.show(next, words.name, {
+      view,
+      plate: this.#pinPlate.box,
+      target: invited ? anchor(invited) : null,
+      blockers,
+      date: this.#dateBox,
+    });
   }
 
   /** The panels' boxes, and the listbox's name's, as they stand now. */
@@ -731,6 +815,8 @@ export class ExploreLabels {
     this.#measuredMs = nowMs;
     this.#panelBoxes = this.#panels().map(boxOf);
     this.#captionBox = boxOf(this.#caption);
+    if (this.#trail) this.#dateBox = boxOf(this.#trail.date);
+    if (this.#clue && !this.#clue.back.hidden) this.#backBox = boxOf(this.#clue.back);
   }
 }
 
