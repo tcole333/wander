@@ -411,6 +411,7 @@ async function assemble(
       if (!explore) throw new Error('the page has no Explore to begin');
       next = startExplore({
         opening: openingForDive(location, choice.opening),
+        northSea: start === 'explore' && new URLSearchParams(location.search).has('northSea'),
         root: host,
         canvas: renderer.domElement,
         renderer,

@@ -8,6 +8,7 @@ import { makePaper } from './paper';
 import './notebook.css';
 
 interface BookParts<State> {
+  openShelf?: () => void;
   layer: HTMLElement;
   renderer?: WebGLRenderer;
   reachChanged?: () => void;
@@ -97,7 +98,14 @@ export class FieldNotebook<State> {
     document.addEventListener(
       'keydown',
       (event) => {
-        if (this.element.hidden || event.defaultPrevented || event.metaKey || event.ctrlKey) return;
+        if (
+          this.element.hidden ||
+          parts.layer.inert ||
+          event.defaultPrevented ||
+          event.metaKey ||
+          event.ctrlKey
+        )
+          return;
         if (event.key === 'Escape' && !event.altKey) this.close();
         else if (event.key === 'ArrowLeft' && event.altKey && this.#history.length) this.#return();
         else return;
@@ -229,6 +237,16 @@ export class FieldNotebook<State> {
       article.append(art, title, date, this.#entry(page));
     } else {
       article.append(title);
+      if (this.#parts.openShelf) {
+        const entry = control('link', 'Oil in the North Sea', this.#parts.openShelf);
+        const caption = el('span');
+        caption.append(
+          el('strong', '', 'Oil in the North Sea'),
+          el('small', '', 'Norwegian shelf · 1971–2000 · Three readers'),
+        );
+        entry.replaceChildren(bookIcon(), caption);
+        article.append(entry);
+      }
       for (const note of notes) {
         const link = this.#link(note, note.title);
         const caption = el('span');

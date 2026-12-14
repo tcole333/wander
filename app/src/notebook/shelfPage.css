@@ -1,0 +1,314 @@
+/* A single typeset leaf. Everything inside scales with the 694 × 840 cover. */
+.ns-page {
+  --book-width: min(43vw, 650px, (100dvh - 146px) * 0.826);
+  --book-height: calc(var(--book-width) * 840 / 694);
+  --pen: #822e25;
+  --hand: 4.47cqw/1.07 Reed;
+  container-type: inline-size;
+  position: absolute;
+  top: calc((100dvh - 120px - var(--book-height)) / 2);
+  right: 1vw;
+  width: var(--book-width);
+  height: var(--book-height);
+  isolation: isolate;
+  z-index: 11;
+  pointer-events: auto;
+  filter: drop-shadow(11px 16px 13px #050200ac);
+  font-family: var(--reading);
+  text-shadow: none;
+  color: #29180e;
+  user-select: text;
+
+  &[data-reader='geography'] {
+    --pen: #1b5257;
+    --hand: 3.6cqw/1.35 Vale;
+  }
+  &[data-reader='materials'] {
+    --pen: #594028;
+    --hand: 3.75cqw/1.18 Bell;
+  }
+  .fn-ribbon {
+    background: linear-gradient(
+      90deg,
+      #360b13,
+      #ae5962 7%,
+      var(--pen) 20%,
+      var(--pen) 75%,
+      #eee4bb 88%,
+      #5e2026
+    );
+  }
+  article {
+    position: absolute;
+    inset: 6.55% 9.22% 6.79% 12.82%;
+  }
+  button {
+    color: inherit;
+    font: inherit;
+    border: none;
+    padding: 0;
+    background: none;
+    cursor: pointer;
+  }
+  button:hover {
+    color: var(--pen);
+  }
+  :is(button, a):focus-visible,
+  .ns-chart:has(:focus-visible) {
+    outline: 1px solid #873531;
+    outline-offset: 2px;
+  }
+  svg {
+    display: block;
+  }
+  nav {
+    display: flex;
+    align-items: stretch;
+    height: 6.6cqw;
+    border-bottom: 1px solid #65451f66;
+    color: #705338;
+  }
+  .ns-copy {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: auto;
+    gap: 1.1cqw;
+    font: 2.62cqw var(--display);
+    svg {
+      width: 3.4cqw;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    &[aria-pressed='true'] {
+      color: var(--pen);
+      box-shadow: 0 3px var(--pen);
+    }
+  }
+  .ns-close {
+    font: 4cqw var(--reading);
+    min-width: 5cqw;
+  }
+  .ns-title {
+    margin-top: 2.6cqw;
+    text-align: center;
+    font: 1.95cqw/3cqw var(--display);
+    color: var(--pen);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+  }
+  .ns-print {
+    display: block;
+    width: 58.4cqw;
+    height: 14.1cqw;
+    margin: 0.4cqw auto 0.5cqw;
+    mix-blend-mode: multiply;
+  }
+  article h2 {
+    text-align: center;
+    font: 4.9cqw/1.26 var(--display);
+    margin: 0 0 1.87cqw;
+    color: #281609;
+    letter-spacing: -0.028em;
+  }
+  .ns-account {
+    margin: 0;
+    font: 3.02cqw/1.39 var(--reading);
+    letter-spacing: -0.012em;
+  }
+  .ns-link {
+    position: relative;
+    text-decoration: underline 1px #795a3890;
+    text-underline-offset: 0.5cqw;
+  }
+  &[data-reader='energy'] .ns-link:last-child,
+  &[data-reader='geography'] .ns-link:nth-child(2),
+  &[data-reader='materials'] .ns-link:first-child,
+  .ns-link:hover {
+    color: var(--pen);
+    &::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: -3%;
+      width: 107%;
+      height: 0.43cqw;
+      border-radius: 49%;
+      border-top: 0.28cqw solid var(--pen);
+      transform: rotate(-3deg);
+    }
+  }
+  .ns-note {
+    position: absolute;
+    inset: 50cqw 0 auto;
+    height: 13cqw;
+    padding-left: 2.6cqw;
+    display: flex;
+    align-items: center;
+    color: var(--pen);
+    font: var(--hand), cursive;
+    transform: rotate(-1.55deg);
+    white-space: pre-line;
+    svg {
+      position: absolute;
+      right: 2cqw;
+      bottom: -1cqw;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+      width: 6cqw;
+    }
+  }
+  .ns-plate {
+    position: absolute;
+    inset: 65.42cqw 0 auto;
+  }
+  .ns-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    color: #533616;
+    font: 2cqw var(--display);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .ns-stamp,
+  .ns-unit {
+    font: 2.6cqw var(--reading);
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  .ns-stamp {
+    color: var(--pen);
+  }
+  .ns-unit {
+    font-size: 2.3cqw;
+  }
+  .ns-chart {
+    position: relative;
+    color: var(--pen);
+    input {
+      position: absolute;
+      height: 100%;
+      top: 0;
+      appearance: none;
+      opacity: 0;
+      margin: 0;
+      padding: 0;
+      cursor: ew-resize;
+      touch-action: none;
+    }
+    input::-webkit-slider-thumb {
+      appearance: none;
+      width: 20px;
+      height: 15cqw;
+    }
+    input::-moz-range-thumb {
+      width: 20px;
+      height: 15cqw;
+      border: 0;
+    }
+  }
+  .ns-chart svg,
+  .ns-depths svg {
+    width: 100%;
+    font: 16px var(--reading);
+    fill: #573815;
+  }
+  .ns-value {
+    font: 22px var(--display);
+  }
+  .ns-action {
+    display: block;
+    margin: 1.25cqw auto 0;
+    padding: 0.6cqw 1.4cqw;
+    color: var(--pen);
+    font: 2.6cqw var(--display);
+    &::before {
+      content: '◇';
+      margin-right: 1.5cqw;
+    }
+    &[aria-pressed='true']::before {
+      content: '◆';
+    }
+  }
+  .ns-depths {
+    display: flex;
+    margin-top: 0.4cqw;
+    font-size: 2.4cqw;
+    color: #573815;
+  }
+  .ns-site {
+    min-width: 0;
+    flex: 1;
+    span {
+      display: block;
+    }
+    &.ns-later svg {
+      opacity: 0.35;
+    }
+    &:hover,
+    &[aria-pressed='true'] {
+      background: linear-gradient(transparent, #8d58211c);
+      color: #802d21;
+      box-shadow: 0 1px #873c27;
+    }
+  }
+  .ns-caption {
+    font: 2.65cqw/1.26 var(--reading);
+    margin-top: 0.9cqw;
+    text-align: center;
+  }
+  footer {
+    position: absolute;
+    inset: 101cqw 0 auto;
+    border-top: 1px solid #6b411d80;
+    padding-top: 1.4cqw;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #62451d;
+    font: 2.32cqw var(--reading);
+    span {
+      font: 1.87cqw var(--display);
+      text-transform: uppercase;
+      letter-spacing: 0.11em;
+    }
+  }
+  footer button:hover,
+  .ns-action:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.5cqw;
+  }
+}
+
+.ns-sources {
+  width: min(640px, 85vw);
+  max-height: 80dvh;
+  padding: 26px 42px;
+  font: 17px/1.4 var(--reading);
+  background: var(--fiber), #ebd8b6;
+  color: #321b0a;
+  border: double 5px #784d24;
+  box-shadow: 0 10px 50px #100601cd;
+  &::backdrop {
+    background: #0b0603b5;
+  }
+  h2 {
+    font: 25px var(--display);
+    margin: 10px 0 20px;
+  }
+  .ns-dismiss {
+    position: absolute;
+    right: 18px;
+    top: 9px;
+    font-size: 32px;
+  }
+  a {
+    color: var(--garnet);
+    text-underline-offset: 3px;
+  }
+}

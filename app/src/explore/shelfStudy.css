@@ -1,0 +1,147 @@
+@font-face {
+  font-family: Reed;
+  src: url('@fontsource/caveat/files/caveat-latin-500-normal.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Bell;
+  src: url('@fontsource/kalam/files/kalam-latin-400-normal.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Vale;
+  src: url('@fontsource/la-belle-aurore/files/la-belle-aurore-latin-400-normal.woff2')
+    format('woff2');
+  font-display: swap;
+}
+.ns-study {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  font-family: var(--reading);
+  background: radial-gradient(
+    ellipse 56% 62% at 30% 45%,
+    transparent 43%,
+    #10050238 82%,
+    #090401a1
+  );
+}
+.ns-page:focus {
+  outline: none;
+}
+.ns-views,
+.ns-loading {
+  pointer-events: auto;
+  position: absolute;
+  top: 23px;
+  right: calc(100% - var(--ns-right) + 24px);
+  background: linear-gradient(90deg, transparent, #190c06d6 14% 84%, transparent);
+  color: #f4dfb8;
+  border-block: 1px solid #edc48d78;
+  display: flex;
+}
+.ns-views button,
+.ns-loading button {
+  background: none;
+  color: inherit;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  position: relative;
+  font: clamp(15px, 1.25vw, 19px) var(--reading);
+  border: 0;
+  text-shadow:
+    0 1px 4px #160701,
+    1px 1px 8px #0c0503;
+  padding: 7px clamp(12px, 1.4vw, 23px);
+}
+.ns-recenter {
+  position: absolute;
+  left: 2.6vw;
+  bottom: calc(100% - var(--ns-bottom) + 145px);
+  cursor: pointer;
+  pointer-events: auto;
+  background: #190e07d6;
+  border: 1px solid #c79f68;
+  border-radius: 3px;
+  color: #ffe2a8;
+  padding: 7px 12px;
+  font: 17px var(--reading);
+}
+.ns-loading {
+  inset: 45% auto auto 50%;
+  transform: translateX(-50%);
+  padding: 16px;
+  align-items: center;
+  background: #241505;
+}
+.ns-views button[aria-pressed='true'],
+.ns-views button:hover,
+.ns-loading button:hover {
+  color: #ffda8d;
+  text-shadow:
+    0 0 8px #f8a234,
+    0 2px 4px #190b03;
+}
+.ns-views button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  background: #efc374;
+  transform: rotate(45deg);
+  box-shadow: 0 0 5px #ffcb75;
+}
+.ns-key {
+  position: absolute;
+  bottom: calc(100% - var(--ns-bottom) + 20px);
+  left: 2.6vw;
+  color: #ffe4b3;
+  text-shadow:
+    0 1px 3px #0c0502,
+    0 1px 7px #140c05,
+    0 0 11px #110802;
+  line-height: 1.5;
+  display: grid;
+  gap: 5px;
+}
+.ns-key span {
+  color: #f6ce82;
+  font: clamp(12px, 1vw, 15px) var(--display);
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.ns-key strong {
+  font: clamp(18px, 1.65vw, 25px) var(--display);
+}
+.ns-key small {
+  font: clamp(14px, 1.16vw, 18px) var(--reading);
+}
+.ns-key::before {
+  content: '';
+  position: absolute;
+  inset: -70px -85px -42px -35%;
+  background: radial-gradient(ellipse at 42% 60%, #0702009c, transparent 70%);
+  z-index: -1;
+}
+.ns-study:has([data-reader='geography']) .ns-key span {
+  color: #afeddd;
+}
+.ns-study:has([data-reader='geography']) {
+  background: radial-gradient(ellipse 52% 63% at 30% 45%, #08595b30 30%, #07161957 85%, #090504b5);
+}
+/* Explore keeps the place in the open account and its Layers switches. */
+:has(> .ns-study)
+  > :is(
+    .wu-explore,
+    .ground-panel,
+    .ground-range,
+    .ground-tooltip,
+    .ground-oil,
+    .ground-name,
+    .ground-visit-note
+  ) {
+  display: none;
+}

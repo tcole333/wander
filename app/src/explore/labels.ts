@@ -465,7 +465,14 @@ export class ExploreLabels {
       (event) => {
         const press = this.#press;
         this.#press = null;
-        if (!press || press.button !== 0 || !this.#landed || event.button !== 0) return;
+        if (
+          !press ||
+          press.button !== 0 ||
+          !this.#landed ||
+          event.button !== 0 ||
+          this.element.parentElement?.inert
+        )
+          return;
         if (Math.hypot(event.clientX - press.x, event.clientY - press.y) >= CLICK_PX) return;
         const id = this.#events.hit(event.clientX, event.clientY);
         const scene = this.#notes?.scene();

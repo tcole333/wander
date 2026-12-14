@@ -80,3 +80,69 @@ test('Field notes turns pages independently of the globe and restores a visit @g
   await expect(book).toBeHidden();
   await expect(page.locator('body')).toHaveAttribute('data-lobby', 'gone');
 });
+
+test('the three North Sea readers share one globe and one clock @gpu', async ({ page }) => {
+  test.setTimeout(210000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await start(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const state = () =>
+    page.evaluate(() => ({
+      view: window.__exploreView!.goal(),
+      time: window.__worldTime!.state(),
+      pin: window.__exploreLabels!.pinned(),
+    }));
+  const origin = await state();
+  await page.locator('.fn-tab').click();
+  const book = page.locator('.fn-book');
+  await book.getByRole('button', { name: 'Contents' }).click();
+  const entry = book.getByRole('button', { name: 'Oil in the North Sea' });
+  await entry.click();
+  const leaf = page.locator('.ns-page');
+  const year = page.locator('.ns-year');
+  const slider = page.locator('.ns-ruler input');
+  await expect(leaf).toBeVisible({ timeout: 30000 });
+  await expect(year).toHaveText('1997');
+  await expect(page.locator('.ns-key')).toContainText('175.9');
+  await expect.poll(async () => (await state()).view.lat).toBeCloseTo(60.32);
+  const shelf = await state();
+  await leaf.locator('[data-book=geography]').click();
+  await expect(page.locator('.ns-key')).toContainText('4 of 33 fields');
+  expect(await state()).toEqual(shelf);
+  await leaf.locator('.ns-action').click();
+  await expect(year).toHaveText('1993');
+  await expect(page.locator('.ns-key')).toContainText('1 of 24 fields');
+  await leaf.locator('[data-book=materials]').click();
+  await expect(leaf.locator('.ns-caption')).toContainText('Draugen');
+  await page.locator('.ns-views').getByText('Fields').click();
+  const local = await state();
+  // The fixture's coarsest North Sea tiles limit the close view to 1,920 km.
+  expect(local.view.viewKm).toBeLessThan(shelf.view.viewKm);
+  expect(local.view.lat).toBeCloseTo(64.08, 1);
+  await leaf.locator('[data-book=energy]').click();
+  expect(await state()).toEqual(local);
+  await slider.press('End');
+  await leaf.locator('.ns-action').click();
+  await expect(page.locator('.ns-key')).toContainText('94.3 of 181.2');
+  expect((await state()).view).toEqual(local.view);
+  await leaf.locator('input').press('Home');
+  await expect(year).toHaveText('1971');
+  expect((await state()).time.day).toBeLessThan(shelf.time.day);
+  await page.locator('.ns-views').getByText('Globe').click();
+  expect((await state()).view.viewKm).toBeGreaterThan(10000);
+  await leaf.locator('.ns-refs').click();
+  await expect(leaf.locator('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(leaf.locator('dialog')).toBeHidden();
+  await expect(leaf).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(entry).toBeVisible();
+  await settle(page);
+  expect(await state()).toEqual(origin);
+  await entry.click();
+  await expect(year).toHaveText('1997');
+  await leaf.locator('.ns-close').click();
+  await expect(entry).toBeVisible();
+  expect(errors).toEqual([]);
+});

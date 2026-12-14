@@ -350,7 +350,7 @@ export class ShelfMap {
         for (const other of visible) {
           if (other.y >= y || !other.model || !structureFor(other.field.name, this.#state.year))
             continue;
-          if (Math.abs(other.x - x) < size) size = Math.min(size, Math.max(32, y - other.y - 9));
+          if (Math.abs(other.x - x) < size) size = Math.min(size, Math.max(27, y - other.y - 9));
         }
         const box = { left: x - size * 0.51, right: x + size * 0.51, top: y - size, bottom: y + 3 };
         if (box.top < 60 || this.#hits.some((hit) => hit.name !== field.name && overlaps(box, hit)))
@@ -378,6 +378,8 @@ export class ShelfMap {
     for (const site of candidates) {
       if (count >= max) break;
       const { x, y, z, field, model } = site;
+      if (material && km > 1500 && count > 0 && !structureFor(field.name, this.#state.year))
+        continue;
       const left = x > right * 0.38;
       // One place on either side, then a rising or falling leader.
       let offset = model?.visible ? -24 : 0;

@@ -33,7 +33,9 @@ import type { ClockBorders } from '../borders/clockBorders';
 import type { ClimateSource } from '../climate/years';
 import { tunables } from '../config/tunables';
 import type { SurfaceLook } from '../contract';
-import type { EventsRelease } from '../data/release';
+import type { EventsRelease, OilRelease } from '../data/release';
+import { ShelfStudy } from './shelfStudy';
+import { HISTORICAL } from '../story/dates';
 import { EventClient } from '../events/client';
 import type { MeanwhileEvent } from '../events/meanwhile';
 import type { EventMark } from '../events/query';
@@ -158,6 +160,8 @@ export interface ExploreParts {
    * when the dive lands; by default the one openingForDive picks.
    */
   opening?: Pick<Opening, 'qid' | 'day' | 'at' | 'precision' | 'class'>;
+  /** Start the prototype in the shelf account when its release carries oil. */
+  northSea?: boolean;
   /** Where to find the events, or null for a globe without them. */
   events?: EventsSource | null;
   /**
@@ -165,7 +169,7 @@ export interface ExploreParts {
    * Explore draws no climate.
    */
   look?: SurfaceLook;
-  release?: ClimateSource;
+  release?: ClimateSource & { oil?: OilRelease };
   /** The look's border steps, where it holds them. */
   borders?: ClockBorders | null;
 }
@@ -192,6 +196,7 @@ export function startExplore({
   arrive,
   clock = worldClock,
   opening = openingForDive(),
+  northSea = false,
   events: source = null,
   look,
   release,
@@ -332,6 +337,7 @@ export function startExplore({
   const book: FieldNotebook<ReturnType<typeof snapshot>> | null =
     canvas && events && look
       ? new FieldNotebook({
+          openShelf: release?.oil ? openShelf : undefined,
           layer,
           renderer,
           reachChanged: onReach,
@@ -422,6 +428,48 @@ export function startExplore({
   let visitOrigin: { time: WorldTime; pin: number | null } | null = null;
   /** What the flight does once it lands. */
   let arriving: (() => void) | null = null;
+  let shelf: ShelfStudy | null = null;
+  function openShelf() {
+    if (shelf || left || !dived || !canvas || !release?.oil) return;
+    flight = arriving = visitOrigin = null;
+    const place = { ...control.current },
+      origin = clock.state(),
+      focused = document.activeElement;
+    time.seek(origin.day);
+    layer.inert = true;
+    keys?.dispose();
+    keys = null;
+    if (source) source.marks.strength = 0;
+    look?.eventNames?.set([]);
+    look?.names?.avoid('plates', []);
+    shelf = new ShelfStudy({
+      root,
+      canvas,
+      renderer,
+      url: release.dataHost + '/' + release.oil.key,
+      view: () => control.current,
+      seek: (year) => time.seek(HISTORICAL.day({ year, month: 7, day: 1 })),
+      reach: () => onReach?.(),
+      move(view) {
+        flight = null;
+        if (reducedMotion()) control.go(view, true);
+        else flight = new FreeFlight(control.current, view);
+      },
+      close() {
+        flight = null;
+        shelf?.dispose();
+        shelf = null;
+        layer.inert = false;
+        bindKeys();
+        control.go(place, true);
+        time.seek(origin.day);
+        time.zoomTo(origin.spanDays);
+        onReach?.();
+        if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+      },
+    });
+    time.zoomTo(30 * YEAR_DAYS);
+  }
   /** The flight has landed: the dive, its opening pinned, or a flight to a Meanwhile entry. */
   const land = () => {
     flight = null;
@@ -466,6 +514,7 @@ export function startExplore({
   if (dived) {
     bindKeys();
     labels?.land(null);
+    if (northSea) openShelf();
   }
   // The arrow keys move time; the globe takes them only from its own stop (timeKeys.ts).
   control.arrowKeys = false;
@@ -540,9 +589,10 @@ export function startExplore({
       landings.add(cb);
       return () => landings.delete(cb);
     },
-    lensShift: () => book?.lensShift() ?? 0,
+    lensShift: () => shelf?.lensShift() ?? book?.lensShift() ?? 0,
     beforeCamera(nowMs, dtS) {
       if (!left) time.tick(nowMs);
+      shelf?.tick(dtS);
       frameS = dtS;
       fade = Math.max(0, Math.min(1, fade + (left ? -dtS : dtS) / GLOW_FADE_S));
       if (!flight) return;
@@ -559,8 +609,12 @@ export function startExplore({
     afterPlace(frame, nowMs) {
       // Through a flight the climate keeps its field and the events their question; each asks for
       // where the flight lands, once it has, so nothing is fetched for eras flown past.
-      climate?.update(frameS, fade, time.flying);
-      borders?.update(frame, frameS);
+      climate?.update(frameS, shelf ? 0 : fade, time.flying);
+      borders?.update(frame, frameS, !!shelf);
+      if (shelf) {
+        shelf.frame(frame);
+        return;
+      }
       events?.update(frame, clock.state(), nowMs, time.flying, trail.invitation);
       if (
         scene &&
@@ -573,6 +627,7 @@ export function startExplore({
         meanwhile?.ask(frame, clock.state(), [control.current.lon, control.current.lat]);
     },
     ui(drawn, nowMs) {
+      if (shelf) return;
       ruler.pin = pinnedDay();
       ruler.frame();
       climate?.ui();
@@ -603,6 +658,8 @@ export function startExplore({
             flying: flight !== null,
           },
     leave() {
+      shelf?.dispose();
+      shelf = null;
       left = true;
       flight = null;
       arriving = null;
@@ -618,6 +675,7 @@ export function startExplore({
       sound.leave();
     },
     end() {
+      shelf?.dispose();
       flight = null;
       arriving = null;
       landings.clear();
