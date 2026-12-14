@@ -1,0 +1,72 @@
+/* Fractions of the physical 540 × 740 cover, including the ribbon tail. */
+.fn-binding {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.fn-ribbon {
+  position: absolute;
+  right: 16.85%;
+  top: 95.68%;
+  width: 5.37%;
+  height: 5.81%;
+  background: linear-gradient(
+    90deg,
+    #360b13,
+    #ae5962 7%,
+    #672330 13%,
+    #7e303a 84%,
+    #c78063 90%,
+    #5e2026
+  );
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+}
+.fn-board {
+  position: absolute;
+  inset: 1.49% 0.56% 0.68% 1.11%;
+  border: 2px solid #4e2411;
+  border-radius: 11px 15px 15px 11px;
+  box-shadow:
+    inset 1px 1px 1px #d09457,
+    inset 0 0 0 4px #522e1f,
+    inset 0 0 0 5px #af784a,
+    inset 0 0 0 7px #392016,
+    1px 2px #180f08,
+    2px 4px 3px #060402;
+  background:
+    var(--fiber, none), linear-gradient(95deg, #321e19, #572a1e 12%, #311709 75%, #452016);
+}
+.fn-board::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px dashed #a8784c;
+  border-radius: 7px;
+}
+.fn-vellum {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Pixel rows read back from the WebGL target start at the foot of the book. */
+  transform: scaleY(-1);
+}
+.fn-sheet {
+  position: absolute;
+  inset: 3.24% 4.44% 3.65% 7.04%;
+  background:
+    var(--fiber, none), var(--foxing, none),
+    linear-gradient(90deg, #0005, transparent 5%, transparent 95%, #3c201207), #e9d2ab;
+  box-shadow:
+    2px 2px #ac804b,
+    4px 4px #f5dab2,
+    6px 6px #926d39;
+}
+.fn-vellum + .fn-sheet {
+  opacity: 0.62;
+  background:
+    var(--fiber, none), var(--foxing, none),
+    linear-gradient(89deg, #33150022, transparent 11%, transparent 86%, #5b351118);
+  box-shadow: none;
+}
