@@ -89,6 +89,24 @@ describe('Explore inscriptions', () => {
     expect(layer.screenBoxes()).toEqual([]);
   });
 
+  it('moves a crowded pin’s name to the free side when Field Notes covers the other', () => {
+    const { layer, marks, seals, renderer, atlas } = harness();
+    seals.push(
+      { id: 'a', x: 760, y: 450, rPx: 10, alpha: 1 },
+      { id: 'b', x: 760, y: 485, rPx: 10, alpha: 1 },
+      { id: 'c', x: 760, y: 415, rPx: 10, alpha: 1 },
+    );
+    const page = { left: 800, right: 1400, top: 60, bottom: 780 };
+    const pin = { at: [0, 0] as const, markId: 'a', text: 'Tambora' };
+    layer.set([pin], [page]);
+    layer.place(renderer, view(4), marks, atlas);
+    expect(layer.screenBoxes()[0]).toMatchObject({ x1: 740 });
+    layer.set([pin]);
+    layer.place(renderer, view(4), marks, atlas);
+    expect(layer.screenBoxes()[0]).toMatchObject({ x0: 780 });
+    expect(atlas.writeEventNames).toHaveBeenCalledTimes(1);
+  });
+
   it('never cuts a word in half at the horizon or labels the far side', () => {
     const { layer, marks, renderer, atlas } = harness();
     layer.set([

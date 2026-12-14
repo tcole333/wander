@@ -2,6 +2,7 @@
 // placement (including when neighbouring marks stand apart). Changing the camera only moves
 // uniforms. Changing the words replaces a single strip of the existing R8 lettering atlas.
 import { Matrix4, Vector3, Vector4, type WebGLRenderer } from 'three';
+import type { Box } from '../explore/platePlacement';
 import { limbFade, type MarkLayer, type PlacedMark } from '../marks/marks';
 import { dirOf } from '../story/effects/geo';
 import { ATLAS_WIDTH, EVENT_ROWS, type SeaNameLayer, type SeaNameView } from './seaNames';
@@ -86,13 +87,15 @@ export class EventNameLayer {
     lookEventInk: { value: Array.from({ length: COUNT }, () => new Vector4()) },
   };
   #labels: readonly EventName[] = [];
+  #panels?: readonly Box[];
   #words: { text: string; x: number; width: number }[] = [];
   #boxes: NameBox[] = [];
   readonly #fromClip = new Matrix4();
 
   /** The current place first, optionally one invitation to follow. An empty list clears both. */
-  set(labels: readonly EventName[]): void {
+  set(labels: readonly EventName[], panels?: readonly Box[]): void {
     this.#labels = labels;
+    this.#panels = panels;
     if (labels.length === 0) {
       this.uniforms.lookEventCount.value = 0;
       this.#boxes = [];
@@ -151,6 +154,12 @@ export class EventNameLayer {
         );
       for (const [x, y] of positions) {
         const box = { x0: x - hw, y0: y - hh, x1: x + hw, y1: y + hh };
+        if (
+          this.#panels?.some(
+            (p) => box.x1 > p.left && box.x0 < p.right && box.y1 > p.top && box.y0 < p.bottom,
+          )
+        )
+          continue;
         if (!onGlobe(box, view, this.#fromClip)) continue;
         if (boxes.some((b) => b.x1 >= box.x0 && b.x0 <= box.x1 && b.y1 >= box.y0 && b.y0 <= box.y1))
           continue;

@@ -841,7 +841,7 @@ export class ExploreLabels {
         if (text.length <= 20)
           names.push({ text, at: next.at, markId: invited.id, secondary: true });
       }
-      this.#names.set(names);
+      this.#names.set(names, this.#notes?.reading() ? this.#panelBoxes : undefined);
     }
     const inBook = qid !== null && this.#notes?.showing(qid);
     if (qid !== null && pinnedMark && words && !inBook) {
