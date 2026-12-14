@@ -12,3 +12,4 @@ review.
 | [2026-09-27-world-details](2026-09-27-world-details/README.md) | Cities, battles, urban growth and technology on the brass globe | Undecided |
 | [2026-09-27-champleve](2026-09-27-champleve/README.md) | Historical marks as champlevé enamel inlaid in the bronze: city pictographs, battle formations, city growth | Undecided |
 | [2026-12-13-miniatures](2026-12-13-miniatures/README.md) | Oil tanker, steam locomotive, lighthouse and pumpjack for close inspection | Transparent studies with an offline scale comparison |
+| [2026-12-13-miniatures · II](2026-12-13-miniatures/plate-ii.md) | Printing press, waterwheel, merchant caravan and mine headframe | Transparent studies with an offline scale comparison |

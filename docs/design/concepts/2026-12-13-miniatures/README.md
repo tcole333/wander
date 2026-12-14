@@ -1,6 +1,6 @@
 # Miniature studies · Plate I
 
-[Compare the four PNGs](studies.html) · [Generation prompts](prompts.md)
+[Compare the four PNGs](studies.html) · [Generation prompts](prompts.md) · [Plate II](plate-ii.md)
 
 One selected object, seen from a fixed angle. Each 1254 × 1254 transparent PNG can sit beside
 a story or guide a model maker. The light comes from the upper left. The moving globe would
@@ -33,8 +33,7 @@ date still needs its own source.
 
 Magellan already has a chart ship in `app/src/story/effects/ship.svg`. The platform already
 has a master in the miniature skill. A single city skyline would imply the same architecture
-across places and centuries. Keep the small city seal for population observations. A printing
-press and a mill waterwheel are good next subjects when a dated workshop or mill calls for one.
+across places and centuries. Keep the small city seal for population observations.
 
 ## Reuse
 
