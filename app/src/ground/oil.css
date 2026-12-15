@@ -211,6 +211,31 @@
   color: #f3d7a0;
 }
 
+/* The platform and its inscription share a center at the waterline. */
+.ground-name.oil-label.is-cast {
+  text-align: center;
+  font: small-caps 15px/19px var(--display);
+  letter-spacing: 0.075em;
+  color: var(--brass-hi);
+  text-shadow: 0 1px 1px #110905;
+  background: var(--brushed), linear-gradient(#302319, #16110d);
+  outline: 1px solid var(--brass);
+  box-shadow:
+    inset 0 1px 0 #edc67a52,
+    inset 0 -1px 0 #160b06,
+    var(--cast-near);
+  span {
+    font: italic 14px/17px var(--reading);
+    letter-spacing: 0.01em;
+    color: var(--ivory);
+  }
+  &:hover,
+  &:focus-visible {
+    outline: 2px solid var(--brass-hi);
+    background: var(--brushed), linear-gradient(#672631, #431920);
+  }
+}
+
 /* Keep the field in sight when the visitor puts the full-page notebook away. */
 @media (max-width: 800px) {
   .ground-oil:not([hidden]):has(.oil-read:not([hidden])) {
