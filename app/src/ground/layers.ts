@@ -194,7 +194,9 @@ export class GroundLayers {
             e.button === 0 &&
             Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 4
           )
-            this.oil?.pick(this.look.marks?.hit(e.clientX, e.clientY) ?? null);
+            this.oil?.pick(
+              this.look.marks?.hit(e.clientX, e.clientY) ?? this.oil.modelHit(e.clientX, e.clientY),
+            );
           down = undefined;
         },
         { signal },
@@ -385,7 +387,7 @@ export class GroundLayers {
       return;
     }
     const { x, y } = pointer;
-    const hit = this.look.marks?.hit(x, y) ?? this.#names.hit(x, y);
+    const hit = this.look.marks?.hit(x, y) ?? this.oil?.modelHit(x, y) ?? this.#names.hit(x, y);
     let label = hit ? (this.#places.get(hit) ?? this.oil?.title(hit)) : undefined;
     if (!hit) {
       this.#dir

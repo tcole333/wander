@@ -6,10 +6,33 @@ import {
   CylinderGeometry,
   Mesh,
   MeshStandardMaterial,
+  Quaternion,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { FrameContext } from '../scene/frameContext';
 import { ekofiskModel } from './ekofisk';
+
+const jacketPitch = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.4);
+
+/** Keep the rear legs clear of the sea. Moving along the eye ray keeps the
+ * waterline fixed on the field; scale by the remaining distance as well. */
+export function placeJacket(cast: Mesh, field: Vector3, frame: FrameContext, size: number) {
+  const fraction = (0.36 * size) / frame.camera.distanceTo(field);
+  cast.position.copy(field).lerp(frame.camera, fraction);
+  cast.scale.setScalar(size * (1 - fraction));
+  cast.quaternion.setFromRotationMatrix(frame.toView).invert().multiply(jacketPitch);
+}
+
+/** Screen extent of the pitched model, including the crane and feet. */
+export function jacketBox(x: number, y: number, size: number) {
+  return {
+    left: x - 0.43 * size,
+    right: x + 0.54 * size,
+    top: y - 0.96 * size,
+    bottom: y + 0.18 * size,
+  };
+}
 
 type Point = [number, number, number];
 const brass = 0xe4aa52;

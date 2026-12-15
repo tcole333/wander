@@ -285,6 +285,27 @@ test('Materials yields to a pin even when the book was shut to reach it @gpu', a
   await book.getByRole('slider').press('End');
   await settle(page);
   const field = await state();
+  // At shelf scale the deck is about 60 CSS pixels above the caption.
+  // Click its own geometry, away from both the text and the former drop.
+  const label = page.locator('.oil-label.is-selected');
+  await book.locator('.fn-close').click();
+  await settle(page);
+  await expect(label).toHaveAccessibleName(/Ekofisk.*first oil 1974.*Open field notes/);
+  await expect(label).toHaveClass(/is-cast/);
+  const box = (await label.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y - 60);
+  await expect(book).toBeVisible();
+  await book.getByRole('slider').press('ArrowLeft');
+  await expect(label).toContainText('under construction');
+  await expect(label).not.toHaveClass(/is-cast/);
+  await book.locator('.fn-close').click();
+  await settle(page);
+  await page.mouse.click(box.x + box.width / 2, box.y - 60);
+  await expect(book).toBeHidden();
+  await label.press('Enter');
+  await expect(materials).toHaveAttribute('aria-pressed', 'true');
+  await book.getByRole('slider').press('End');
+  await expect(label).toContainText('first oil 1974');
   await book.locator('.fn-contents').click();
   await book.getByRole('button', { name: 'Oil in the North Sea' }).click();
   await expect(materials).toHaveAttribute('aria-pressed', 'true');

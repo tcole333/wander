@@ -26,7 +26,7 @@ import {
   structureFor,
   type ShelfState,
 } from './shelf';
-import { shelfModel } from './shelfModels';
+import { jacketBox, placeJacket, shelfModel } from './shelfModels';
 
 const GOLD = '#ffe09d',
   WATER = '#a1f0df';
@@ -331,13 +331,14 @@ export class ShelfMap {
         lit.push(site);
       }
       const radius = Math.max(8, r);
-      this.#hits.push({
+      const hit = {
         name: field.name,
         left: x - radius,
         right: x + radius,
         top: y - radius,
         bottom: y + radius,
-      });
+      };
+      this.#hits.push(hit);
       if (!crowded)
         obstacles.push({
           left: x - radius,
@@ -345,7 +346,8 @@ export class ShelfMap {
           right: x + radius,
           bottom: y + radius,
         });
-      if (material && model && structureFor(field.name, this.#state.year)) {
+      const structure = material && structureFor(field.name, this.#state.year);
+      if (model && structure) {
         // Shorten a cast where another waterline stands directly above it.
         // At greater distances let a single cast stand among the lights.
         let size = scale * Math.min(91, Math.max(38, 67 * zoom));
@@ -354,14 +356,20 @@ export class ShelfMap {
             continue;
           if (Math.abs(other.x - x) < size) size = Math.min(size, Math.max(27, y - other.y - 9));
         }
-        const box = { left: x - size * 0.51, right: x + size * 0.51, top: y - size, bottom: y + 3 };
+        const jacket = structure.model === 'jacket';
+        const box = jacket
+          ? jacketBox(x, y, size)
+          : { left: x - size * 0.51, right: x + size * 0.51, top: y - size, bottom: y + 3 };
         if (box.top < 60 || this.#hits.some((hit) => hit.name !== field.name && overlaps(box, hit)))
           continue;
         model.visible = true;
         dot.visible = false;
-        model.scale.setScalar(size * px);
-        model.quaternion.copy(this.#facing);
-        this.#hits.push({ ...box, name: field.name });
+        if (jacket) placeJacket(model, dot.position, frame, size * px);
+        else {
+          model.scale.setScalar(size * px);
+          model.quaternion.copy(this.#facing);
+        }
+        Object.assign(hit, box);
         obstacles.push(box);
       }
     }

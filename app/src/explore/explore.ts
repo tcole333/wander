@@ -436,7 +436,10 @@ export function startExplore({
                 reading: () => !book.element.hidden,
                 scene: () => scene ?? comparison,
                 clear: () => markScene(),
-                hit: (x, y) => source?.marks.hit(x, y) === 'note:' + (scene ?? comparison)?.id,
+                hit: (x, y) =>
+                  scene || comparison
+                    ? source?.marks.hit(x, y) === 'note:' + (scene ?? comparison)?.id
+                    : !!oil?.modelHit(x, y),
               }
             : undefined,
           panels: () => [

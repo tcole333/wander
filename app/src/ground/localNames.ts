@@ -10,8 +10,8 @@ import type { GroundPlace, LocalName } from './places';
 
 export interface MapLabel {
   label: HTMLElement;
-  /** Leave the waterline and the casting above the mark clear. */
-  below?: boolean;
+  /** A miniature replaces the seal. Keep the caption below its feet. */
+  cast?: { x: number; box: Box };
   box?: Box;
 }
 
@@ -23,7 +23,7 @@ interface Entry extends MapLabel {
 // In a cluster, a name can still sit alongside its seal with its top or bottom
 // edge level with the centre. Try those positions only if all four sides fail.
 function nameBoxes(
-  mark: PlacedMark,
+  mark: Pick<PlacedMark, 'x' | 'y' | 'rPx'>,
   size: { width: number; height: number },
   below?: boolean,
 ): Box[] {
@@ -219,20 +219,19 @@ export function placeLabels(
     bottom: y + r,
   }));
   const placed: Box[] = [];
+  for (const { cast } of entries.values()) if (cast) obstacles.push(cast.box);
   // Keep the ruler, page mark and the right-hand panels clear.
   obstacles.push({ left: 0, top: 0, right: 340, bottom: 118 });
   obstacles.push({ left: width - 370, top: 0, right: width, bottom: open ? height : panelBottom });
   obstacles.push({ left: width - 370, top: height - 240, right: width, bottom: height });
   for (const [id, entry] of entries) {
-    const { label } = entry;
-    const mark = marks.find((p) => p.id === id);
+    const { label, cast } = entry;
+    const mark = cast
+      ? { x: cast.x, y: cast.box.bottom, rPx: 0, alpha: 1 }
+      : marks.find((p) => p.id === id);
     const box =
-      mark && mark.alpha > 0.3 && placed.length < limit
-        ? nameBoxes(
-            mark,
-            { width: label.offsetWidth, height: label.offsetHeight },
-            entry.below,
-          ).find(
+      !label.hidden && mark && mark.alpha > 0.3 && placed.length < limit
+        ? nameBoxes(mark, { width: label.offsetWidth, height: label.offsetHeight }, !!cast).find(
             (b) =>
               b.left > 12 &&
               b.right < width - 12 &&

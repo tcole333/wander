@@ -1,5 +1,8 @@
+import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import type { OilRelease } from '../data/release';
+import { FrameContext } from '../scene/frameContext';
+import { jacketBox, placeJacket, shelfModel } from './shelfModels';
 import { readFixtureFile, readStageRecord } from '../test/fixture';
 import { output, type OilCatalog } from './oil';
 import {
@@ -55,6 +58,32 @@ test('Ekofisk produces before its steel platform and each cast appears at first 
   expect(debut('Draugen', 1993)).toEqual([undefined, 'shaft']);
   expect(debut('Norne', 1997)).toEqual([undefined, 'ship']);
   expect(debut('Åsgard', 1999)).toEqual([undefined, 'ship']);
+});
+
+test('the jacket clears the sea without shifting the waterline or leaving its pick area', () => {
+  const cast = shelfModel('jacket');
+  const frame = new FrameContext();
+  const field = new Vector3(0, 0, 1);
+  frame.camera.set(0.12, -0.08, 2);
+  const size = 0.07;
+  placeJacket(cast, field, frame, size);
+  const fromEye = (p: Vector3) => p.clone().sub(frame.camera).normalize();
+  expect(fromEye(cast.position).distanceTo(fromEye(field))).toBeLessThan(1e-8);
+  expect(cast.scale.x / frame.camera.distanceTo(cast.position)).toBeCloseTo(
+    size / frame.camera.distanceTo(field),
+  );
+  const bounds = jacketBox(0, 0, 1);
+  const geometry = cast.geometry;
+  geometry.applyQuaternion(cast.quaternion);
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox!;
+  expect(cast.position.z + min.z * cast.scale.z).toBeGreaterThan(1);
+  expect(min.x).toBeGreaterThanOrEqual(bounds.left);
+  expect(max.x).toBeLessThanOrEqual(bounds.right);
+  expect(-max.y).toBeGreaterThanOrEqual(bounds.top);
+  expect(-min.y).toBeLessThanOrEqual(bounds.bottom);
+  geometry.dispose();
+  cast.material.dispose();
 });
 
 test('reader emphasis yields to a selected field within the active comparison', () => {

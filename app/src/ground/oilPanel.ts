@@ -1,9 +1,9 @@
 import './oil.css';
-import { Quaternion, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import type { FrameContext } from '../scene/frameContext';
 import { dirOf } from '../story/effects/geo';
 import { structureFor, type ShelfReader } from './shelf';
-import { shelfModel } from './shelfModels';
+import { jacketBox, placeJacket, shelfModel } from './shelfModels';
 import type { SurfaceLook } from '../contract';
 import type { OilRelease } from '../data/release';
 import { overlaps, type Box } from '../explore/platePlacement';
@@ -20,7 +20,7 @@ const visits = {
   fields: { label: 'North Sea', id: '43506', year: 1971, lon: 3.2, lat: 55.1, viewKm: 2090 },
 };
 const scales = ['countries', 'fields'] as const;
-const pitch = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.2);
+const fieldId = 'oil/' + visits.fields.id;
 const midyear = (year: number) => HISTORICAL.day({ year, month: 7, day: 1 });
 
 interface OilLabel extends MapLabel {
@@ -43,6 +43,7 @@ export class OilPanel {
   });
   readonly #point = new Vector3();
   #model?: ReturnType<typeof shelfModel>;
+  #cast?: MapLabel['cast'];
   #reader?: ShelfReader;
   #tucked = false;
   readonly group = el('fieldset');
@@ -260,6 +261,7 @@ export class OilPanel {
 
   #clear(): void {
     this.#read.hidden = true;
+    this.#cast = undefined;
     this.#model?.removeFromParent();
     this.panel.hidden = true;
     this.#current = undefined;
@@ -314,26 +316,27 @@ export class OilPanel {
     const rows = this.#catalog[this.#scale];
     const reader = this.ekofisk ? this.notes?.reader() : undefined;
     const model = reader === 'materials' && structureFor('Ekofisk', year);
-    if (model && frame.globe) {
+    this.#cast = undefined;
+    if (model && frame.globe && frame.cam) {
       if (!this.#model) {
         this.#model = shelfModel(model.model);
         dirOf(rows.find((row) => row.id === this.#id)!.at, this.#point);
       }
       const cast = this.#model;
       if (cast.parent !== frame.globe) frame.globe.add(cast);
-      const px =
-        (-cast.position.copy(this.#point).applyMatrix4(frame.toView).z * 2 * frame.tanHalf) /
-        frame.viewport.height;
       cast.visible =
         frame.camera.dot(this.#point) - 1 >= 0.048 * frame.camera.distanceTo(this.#point);
-      cast.scale.setScalar(px * Math.max(32, Math.min(124, 88 * Math.sqrt(2050 / km))));
-      cast.quaternion.setFromRotationMatrix(frame.toView).invert();
-      // The drop marks the field. Keep the waterline above its rim.
-      cast.position
-        .set(0, 23 * px, 0)
-        .applyQuaternion(cast.quaternion)
-        .add(this.#point);
-      cast.quaternion.multiply(pitch);
+      if (cast.visible) {
+        const { width, height } = frame.viewport;
+        const point = cast.position.copy(this.#point).applyMatrix4(frame.toView);
+        const px = (-point.z * 2 * frame.tanHalf) / height;
+        point.applyMatrix4(frame.cam.projectionMatrix);
+        const x = ((1 + point.x) * width) / 2;
+        const y = ((1 - point.y) * height) / 2;
+        const size = Math.max(32, Math.min(124, 88 * Math.sqrt(2050 / km)));
+        this.#cast = { x, box: jacketBox(x, y, size) };
+        placeJacket(cast, this.#point, frame, px * size);
+      }
     } else this.#model?.removeFromParent();
     const tucked = !!this.panel.hidden;
     if (
@@ -360,7 +363,7 @@ export class OilPanel {
     const producers = oilMarks(rows, year, tucked ? '' : row.id, this.#scale);
     this.look.marks?.set(
       'oil',
-      producers.map((p) => p.mark),
+      producers.filter((p) => !model || p.series !== row).map((p) => p.mark),
     );
     const previous = new Map(this.#labels);
     this.#labels.clear();
@@ -368,13 +371,14 @@ export class OilPanel {
       let label = previous.get(mark.id)?.label;
       if (!label) {
         label = button('ground-name oil-label', series.name, () => this.pick(mark.id));
-        label.tabIndex = -1;
+        label.tabIndex = mark.id === fieldId && this.notes ? 0 : -1;
         this.root.append(label);
       }
       previous.delete(mark.id);
       const title = series.name + ' · ' + oilAmount(amount, this.#scale) + ' · ' + year;
       label.title = title;
       label.classList.toggle('is-selected', !tucked && series === row);
+      label.classList.toggle('is-cast', !!model && series === row);
       const caption =
         reader === 'geography'
           ? series.at[1].toFixed(2) + '° N'
@@ -386,15 +390,19 @@ export class OilPanel {
                 : '2/4 A · under construction'
             : oilAmount(amount, this.#scale, true);
       label.replaceChildren(series.name, el('span', undefined, caption));
+      if (mark.id === fieldId && this.notes)
+        label.setAttribute('aria-label', series.name + ' · ' + caption + ' · Open field notes');
       // The layer stays on while reading another event, without a competing field caption.
       label.hidden = tucked && series.id === visits.fields.id;
-      this.#labels.set(mark.id, { label, title, below: !!model && series === row });
+      this.#labels.set(mark.id, { label, title });
     }
     for (const { label } of previous.values()) label.remove();
     if (!producers.length) this.look.names?.avoid('oil', []);
   }
 
   place(width: number, height: number): void {
+    const field = this.#labels.get(fieldId);
+    if (field) field.cast = this.#cast;
     if (this.#labels.size)
       placeLabels(
         this.look,
@@ -409,14 +417,22 @@ export class OilPanel {
   }
 
   intersects(box: Box): boolean {
+    if (this.#cast && overlaps(box, this.#cast.box)) return true;
     for (const entry of this.#labels.values())
       if (entry.box && overlaps(box, entry.box)) return true;
     return false;
   }
 
+  modelHit(x: number, y: number): string | null {
+    const box = this.#cast?.box;
+    return box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+      ? fieldId
+      : null;
+  }
+
   pick(id: string | null): void {
     if (!id || !this.#labels.has(id)) return;
-    if (id === 'oil/' + visits.fields.id && this.#id === visits.fields.id && this.notes) {
+    if (id === fieldId && this.#id === visits.fields.id && this.notes) {
       this.notes.read();
       if (this.panel.hidden) this.#open();
       return;
