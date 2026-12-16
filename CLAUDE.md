@@ -241,8 +241,9 @@ works without the raw-data folder.
 ## Working here
 
 - Work is tracked in GitHub issues on `tcole333/wander`.
-- `AGENTS.md` describes how to take a task, check the work and hand it off. The agent working
-  with the owner can handle design, implementation and visual review through local GPU renders.
+- `AGENTS.md` covers the shared workflow. Either Claude or Codex can work directly with the
+  owner from design through implementation, visual review, data publication, push, pull request,
+  merge and deployment. The same checks and credential handling apply to both agents.
 - `scripts/worktree.sh add <path> <branch> [<start>]` makes a worktree ready to test in: npm ci,
   uv sync, links to the main checkout's global bake and the fixture (from the store when it holds
   those inputs). `scripts/worktree.sh remove <path>` deletes the links before removing it.

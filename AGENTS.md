@@ -12,7 +12,8 @@ owner. Use the PRD and the settled design decisions to guide the work.
 
 - Keep to the agreed scope, and list anything else you notice in your handoff.
 - Commit on your branch in small conventional commits (`feat(app): ...`, `fix(pipeline): ...`),
-  each with its tests passing. Claude pushes, opens the pull request and merges.
+  each with its tests passing. Either Codex or Claude can push the branch, open the pull request,
+  review the changes and merge once CI passes.
 - End with a handoff: what changed and why, the commands you ran and their results, what you could
   not run, and each decision you made that the design doc does not already settle.
 
@@ -41,5 +42,7 @@ If the check remains unavailable, include the command and what still needs verif
 - **A test over thousands of cases asserts once.** It checks each case in plain code, collects the
   failures and asserts that none were found and that it checked any: an expect per case costs
   seconds on a loaded Mac.
-- **Data and hosting stay with Claude.** Work from the local builds and the fixture; `npm run
-  publish-data`, R2, Cloudflare, `~/.config/wander/` and `git push` are Claude's.
+- **Either agent can release Wander.** Use local builds and the fixture during development.
+  For a release, either Codex or Claude can publish data to R2 with `npm run publish-data`,
+  commit the generated release and deploy through Cloudflare Pages. Follow the hosting and
+  credential instructions in `CLAUDE.md`. Verify the public site after deployment.
