@@ -67,17 +67,30 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
   await expect(date).toContainText('1500', { timeout: 120_000 });
   // The opening's flight completes before a visitor can drive the camera and clock.
   await page.waitForFunction(() => window.__wanderView?.ready(), null, { timeout: 90_000 });
+  // Explore steps a visit's camera frame by frame. The clock can finish and the
+  // streamer go idle between steps while the globe is still over the last stop.
+  const arrive = async (lon: number, lat: number) => {
+    await page.waitForFunction(
+      ([lon, lat]) => {
+        const view = window.__wanderView?.view();
+        return (
+          view &&
+          view.lon === lon &&
+          view.lat === lat &&
+          !window.__worldTime?.moving() &&
+          window.__wanderView?.ready()
+        );
+      },
+      [lon, lat],
+      { timeout: 90_000 },
+    );
+  };
+  // Exercise reduced-motion visits on the software renderer, full flights on the GPU.
+  if (info.project.name === 'swiftshader') await page.emulateMedia({ reducedMotion: 'reduce' });
   const visit = layers.getByRole('button', { name: 'Visit California in 1847' });
   await visit.click();
   const names = page.locator('.ground-name:visible');
-  await page.waitForFunction(
-    () =>
-      !window.__worldTime?.moving() &&
-      window.__wanderView?.ready() &&
-      document.querySelector('.ground-name'),
-    null,
-    { timeout: 90_000 },
-  );
+  await arrive(-121.63, 37.7);
   await expect(names).toHaveCount(5);
   const town = page.locator('.ground-name').filter({ hasText: /Yerba Buena|San Francisco/ });
   const note = page.getByRole('complementary', { name: 'California' });
@@ -89,9 +102,9 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
   expect(await day()).toBe(dayFromIso('1847-01-29'));
   await render('Yerba Buena on 29 January');
   await page.keyboard.press('ArrowRight');
+  await expect.poll(day, { timeout: 30_000 }).toBe(dayFromIso('1847-01-30'));
   await expect(town).toHaveText('San Francisco');
   await expect(note).toContainText('official records');
-  await expect.poll(day).toBe(dayFromIso('1847-01-30'));
   await render('San Francisco on 30 January');
   const viewport = page.viewportSize()!;
   if (viewport.width > 960) {
@@ -144,25 +157,17 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
   await expect(oil).toBeHidden();
   await layers.getByRole('button', { name: 'Visit the Persian Gulf in 1973' }).click();
   await expect(amount).toHaveText('293,000,000 t', { timeout: 60_000 });
-  await page.waitForFunction(
-    () => !window.__worldTime?.moving() && window.__wanderView?.ready(),
-    null,
-    { timeout: 90_000 },
-  );
+  await arrive(52.2, 28.7);
   await expect(drops.filter({ hasText: 'Iran' })).toBeVisible();
   await render('Oil by country in 1973');
   await slider.fill('1952');
-  await expect.poll(day).toBe(dayFromIso('1952-07-01'));
+  await expect.poll(day, { timeout: 30_000 }).toBe(dayFromIso('1952-07-01'));
   await expect(amount).toHaveText('1,379,781 t');
   await slider.press('ArrowLeft');
   await expect(amount).toHaveText('17,400,000 t');
   await oil.getByRole('button', { name: 'Visit the North Sea in 1971' }).click();
   await expect(amount).toHaveText('357,000 Sm³', { timeout: 60_000 });
-  await page.waitForFunction(
-    () => !window.__worldTime?.moving() && window.__wanderView?.ready(),
-    null,
-    { timeout: 90_000 },
-  );
+  await arrive(3.2, 55.1);
   await expect(drops).toHaveCount(1);
   await expect(drops).toContainText('Ekofisk');
   await render('Ekofisk in 1971');
@@ -173,6 +178,7 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
   await layers.locator('summary').click();
   await visit.press('Enter');
   await expect(oil).toBeHidden();
+  await arrive(-121.63, 37.7);
   const later = note.getByRole('button', { name: 'One day later, 30 January 1847' });
   await expect(later).toBeFocused({ timeout: 90_000 });
   await later.press('Enter');
@@ -185,11 +191,7 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
   await layers.locator('summary').click();
   await note.getByRole('button', { name: 'Back to Ekofisk · 1971' }).click();
   await expect(note).toBeHidden();
-  await page.waitForFunction(
-    () => !window.__worldTime?.moving() && window.__wanderView?.ready(),
-    null,
-    { timeout: 90_000 },
-  );
+  await arrive(previous.view.lon, previous.view.lat);
   await expect(oil.getByRole('combobox')).toHaveValue('fields/43506');
   await expect(amount).toHaveText('357,000 Sm³');
   expect(await page.evaluate(() => window.__worldTime!.state())).toEqual(previous.time);
@@ -210,6 +212,8 @@ test('the globe resolves biomes into ecoregions and carries inhabited California
   await layers.locator('summary').click();
   await expect(layers.getByLabel('Oil production')).not.toBeChecked();
   await layers.locator('summary').click();
+  if (info.project.name === 'swiftshader')
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
   for (const story of ['tambora', 'magellan']) {
     await page.locator('.wu-chrome .wu-mark').click();
     await expect(page.locator('body')).toHaveAttribute('data-lobby', 'idle', { timeout: 90_000 });
