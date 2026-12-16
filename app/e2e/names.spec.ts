@@ -29,8 +29,8 @@ let report: NamesProbe;
 const problems: string[] = [];
 
 test.beforeAll(async ({ browser }) => {
-  // About 5 s on Metal on the M5; longer on SwiftShader.
-  test.setTimeout(240_000);
+  // About 5 s on Metal on the M5 and 110 s on CI's SwiftShader, twice that on a slow runner.
+  test.setTimeout(600_000);
   const context = await browser.newContext();
   const page = await context.newPage();
   page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
