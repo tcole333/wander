@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WalkAudio } from '../audio/walkAudio';
 import type { MuseumScene } from '../contract';
 import { startExplore } from '../explore/explore';
-import { openings } from '../explore/openings';
+import { openings, type Opening } from '../explore/openings';
 import { createWalk, type DirectedWalk } from '../story/director';
 import { stories, storyNamed } from '../story/catalog';
 import type { Story } from '../story/story';
@@ -19,7 +19,7 @@ const drawn = vi.hoisted(() => ({
     throw new Error(`No plaque for ${id}`);
   },
   ids: [] as string[],
-  explore: false,
+  explore: undefined as Opening | undefined,
   plaques: 0,
   glows: 0,
   shown: false,
@@ -29,17 +29,18 @@ const drawn = vi.hoisted(() => ({
 vi.mock('./plaques', () => ({
   Plaques: class {
     element = {};
-    constructor(stories: readonly Story[], choose: (choice: Choice) => void, explore = false) {
+    constructor(stories: readonly Story[], choose: (choice: Choice) => void, explore?: Opening) {
       drawn.ids = stories.map((story) => story.id);
       drawn.explore = explore;
       drawn.choose = (id = 'tambora') =>
         choose(
           id === 'explore'
-            ? { kind: 'explore' }
+            ? { kind: 'explore', opening: drawn.explore?.qid }
             : { kind: 'story', story: stories.find((story) => story.id === id)! },
         );
       drawn.plaques++;
     }
+    invite = (opening: Opening) => (drawn.explore = opening);
     reach = () => 386;
     show = () => (drawn.shown = true);
     leave = () => (drawn.shown = false);
@@ -119,6 +120,9 @@ function setup(initial: 'lobby' | 'story' | 'explore' = 'lobby') {
   const events = new EventTarget();
   vi.stubGlobal('addEventListener', events.addEventListener.bind(events));
   vi.stubGlobal('window', {});
+  vi.stubGlobal('innerWidth', 1440);
+  vi.stubGlobal('innerHeight', 900);
+  vi.stubGlobal('location', { hostname: 'localhost', search: '?opening=Q48314' });
   const classes = new Set<string>();
   const host = {
     dataset: {} as Record<string, string>,
@@ -299,7 +303,7 @@ describe('the lobby round trip', () => {
     expect(s.key()).toBe(true);
     expect(s.host.dataset.lobby).toBe('returning');
     s.until(() => s.host.dataset.lobby === 'idle');
-    expect(s.control.current.viewKm).toBe(30000);
+    expect(s.control.current.viewKm).toBeCloseTo(0.88 * s.control.maxKm);
     expect(s.key()).toBe(false);
     s.lobby.dispose();
     s.host.dataset.lobby = 'gone';
@@ -320,7 +324,7 @@ describe('the lobby round trip', () => {
   it('shows Explore’s plaque, dives onto the opening and returns to the same home', () => {
     const s = setup();
     s.until(() => s.host.dataset.lobby === 'idle');
-    expect(drawn.explore).toBe(true);
+    expect(drawn.explore).toBe(WATERLOO);
     for (let trip = 0; trip < 3; trip++) {
       const home = { ...s.control.current };
       drawn.choose('explore');
@@ -350,7 +354,7 @@ describe('the lobby round trip', () => {
     expect(window.__worldTime).toBeDefined();
     s.lobby.back();
     s.until(() => s.host.dataset.lobby === 'idle');
-    expect(s.control.current.viewKm).toBe(30000);
+    expect(s.control.current.viewKm).toBeCloseTo(0.88 * s.control.maxKm);
     expect(window.__worldTime).toBeUndefined();
     s.lobby.dispose();
   });

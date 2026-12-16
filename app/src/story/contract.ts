@@ -123,6 +123,8 @@ export interface BordersShown {
  * plate and the story's controls, in the DOM.
  */
 export interface WalkUi {
+  /** Project a side trip's destination through the same lens as the globe. */
+  placeVisit(frame: FrameContext): void;
   /**
    * Every frame: the state, the drawn view (for Meanwhile's compass bearings), and the climate and
    * borders the globe draws, if any.

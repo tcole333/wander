@@ -1,10 +1,10 @@
 // Where the walk's camera sits for a view. Near the globe it is viewPose's camera (streaming.md
 // 5.7) in the globe frame, carried into the world through globeMount; far out it blends into the
 // spike's world framing, which shows the whole instrument off-center (spike main.js composition).
-import { MathUtils, Vector3, type Object3D, type PerspectiveCamera } from 'three';
+import { MathUtils, Object3D, Ray, Sphere, Vector3, type PerspectiveCamera } from 'three';
 import type { ClearanceField } from '../globe/clearance';
 import { EARTH_RADIUS_KM, viewPose, type CameraPose } from '../globe/viewCamera';
-import type { ViewState } from './viewState';
+import { drawnView, MAX_LAT, wrap180, type ViewState } from './viewState';
 
 /** The spike's world camera: its distance from the globe's center at 1440x900, and composition. */
 const WORLD = { distance: 6.9, lookY: -0.12, az: -0.2, el: 0.1 };
@@ -12,6 +12,7 @@ const WORLD = { distance: 6.9, lookY: -0.12, az: -0.2, el: 0.1 };
 const BLEND_KM: [number, number] = [3000, 12000];
 /** How far out the instrument reaches from the globe's center, in globe radii. */
 const INSTRUMENT_REACH = 3;
+const SEA_LEVEL = new Sphere(new Vector3(), 1);
 
 export interface Relief {
   kLand: number;
@@ -28,8 +29,39 @@ function halfWidth(camera: PerspectiveCamera): number {
   return Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
 }
 
+/** The point under a pointer in normalized device coordinates, on the sphere the marks use. */
+function ground(camera: PerspectiveCamera, globe: Object3D, x: number, y: number): Vector3 | null {
+  const eye = globe.worldToLocal(camera.getWorldPosition(new Vector3()));
+  const point = globe.worldToLocal(new Vector3(x, y, 0.5).unproject(camera));
+  return new Ray(eye, point.sub(eye).normalize()).intersectSphere(SEA_LEVEL, new Vector3());
+}
+
+/**
+ * Turn the globe so the pointer sees the original place again. In the view's meridian frame,
+ * changing center latitude rotates (y,z) and leaves x (east) alone. The anchor's latitude then
+ * fixes z, and its longitude tells us how far to spin. Keep the same side of the pole. On zooming
+ * out the anchor may no longer reach that far east or west with north up.
+ */
+function recenter(view: ViewState, hit: Vector3, anchor: Vector3): ViewState | null {
+  const meridian = MathUtils.degToRad(view.lon);
+  const east = hit.x * Math.cos(meridian) - hit.z * Math.sin(meridian);
+  const z = hit.x * Math.sin(meridian) + hit.z * Math.cos(meridian);
+  const square = anchor.x ** 2 + anchor.z ** 2 - east ** 2;
+  if (square < -1e-12) return null;
+  const nextZ = (z < 0 ? -1 : 1) * Math.sqrt(Math.max(0, square));
+  const turn = Math.atan2(anchor.x, anchor.z) - Math.atan2(east, nextZ);
+  const tilt = Math.atan2(anchor.y, nextZ) - Math.atan2(hit.y, z);
+  return {
+    ...view,
+    lon: wrap180(MathUtils.radToDeg(turn)),
+    lat: MathUtils.clamp(view.lat + wrap180(MathUtils.radToDeg(tilt)), -MAX_LAT, MAX_LAT),
+  };
+}
+
+type Ceiling = Pick<ClearanceField, 'ceilingM' | 'hMin' | 'hMax'>;
+
 export class CameraRig {
-  readonly #field: ClearanceField;
+  readonly #field: Ceiling;
   #key = '';
   #pose: CameraPose | undefined;
   readonly #position = new Vector3();
@@ -41,8 +73,46 @@ export class CameraRig {
   /** The camera's height above the globe's surface after the last place(), in globe radii. */
   altitude = 0;
 
-  constructor(field: ClearanceField) {
+  constructor(field: Ceiling) {
     this.#field = field;
+  }
+
+  /**
+   * Pick on the last drawn frame. At each new width try the rig on a copy of the lens and the
+   * museum's gimbal (latitude about X, then spin about Y). This includes the off-center framing
+   * at world scale, its blend into a local view, the lens shift and any tilt or clearance.
+   */
+  zoomAt(
+    camera: PerspectiveCamera,
+    globe: Object3D,
+    x: number,
+    y: number,
+    reliefAt: (km: number) => Relief,
+    faceCamera: boolean,
+  ): ((view: ViewState) => ViewState | null) | null {
+    const anchor = ground(camera, globe, x, y);
+    if (!anchor) return null;
+    const probe = camera.clone();
+    const mount = new Object3D();
+    const center = (view: ViewState) => {
+      const drawn = drawnView(view);
+      const relief = reliefAt(view.viewKm);
+      probe.copy(camera);
+      const [lon, lat] = faceCamera
+        ? this.gimbalFacing(probe, drawn, relief)
+        : [drawn.lon, drawn.lat];
+      mount.rotation.set(MathUtils.degToRad(lat), -MathUtils.degToRad(lon), 0);
+      mount.updateMatrixWorld();
+      this.place(probe, drawn, relief, mount, Infinity);
+      const hit = ground(probe, mount, x, y);
+      return hit && recenter(view, hit, anchor);
+    };
+    // At a tilt the terrain ceiling under the new center can shift the ground sideways by
+    // several pixels. Check that center once more with its own clearance.
+    return (view) => {
+      const next = center(view);
+      return next && view.tilt > 0 ? (center(next) ?? next) : next;
+    };
   }
 
   /**

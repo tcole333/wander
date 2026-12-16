@@ -1,0 +1,305 @@
+.ns-ruler {
+  --stock: clamp(80px, min(8vw, 12.5vh), 115px);
+  --ink-pin: #822e25;
+  position: absolute;
+  pointer-events: auto;
+  inset: auto 0 0;
+  height: var(--stock);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: calc(0.51 * var(--stock)) calc(1.5 * var(--stock)) 1fr;
+  align-items: center;
+  padding: 0 calc(0.48 * var(--stock));
+  gap: calc(0.18 * var(--stock));
+  font-family: var(--reading);
+  background: var(--fiber), linear-gradient(#110805, #653818 2%, #391f11 10%, #1f1009 96%, #361c0d);
+  box-shadow:
+    0 -4px 13px #0c0503c2,
+    inset 0 2px #b07d44,
+    inset 0 -3px 4px #040202;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ns-ruler[data-reader='geography'] {
+  --ink-pin: #1b5257;
+}
+.ns-ruler[data-reader='materials'] {
+  --ink-pin: #594028;
+}
+
+.ns-ruler::before {
+  content: '';
+  position: absolute;
+  inset: 8% 10px 9%;
+  border: 2px solid #40230f;
+  border-radius: 6px;
+  background:
+    var(--brushed),
+    linear-gradient(100deg, #5d351655, #ffe1ab3d 25%, transparent 47%, #f9cb7855 79%, #44241166),
+    linear-gradient(#9a652c, #c69858 5%, #dfb36f 21%, #b08343 65%, #c59753 88%, #966128);
+  box-shadow:
+    inset 0 1px #ffdd93,
+    inset 0 -1px #fac785,
+    inset 0 0 7px 4px #43240798,
+    0 2px 5px 2px #050302,
+    0 -1px #d7a656;
+}
+
+.ns-ruler::after {
+  content: '';
+  position: absolute;
+  inset: 0 1.65%;
+  background:
+    var(--rivet) left center / 12px 12px no-repeat,
+    var(--rivet) right center / 12px 12px no-repeat;
+  filter: drop-shadow(1px 2px 1px #271100);
+  pointer-events: none;
+}
+
+.ns-ruler button {
+  position: relative;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+
+.ns-ruler button:focus-visible,
+.ns-scale:has(input:focus-visible) {
+  outline: 2px solid var(--ink-soft);
+  outline-offset: 3px;
+}
+
+.ns-ruler .ns-play {
+  height: 51%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow:
+    0 2px 2px #ffde9880,
+    inset 0 1px 2px #fdde9a,
+    inset 0 -2px 2px #381907,
+    0 4px 5px #472208,
+    0 0 0 3px #573514;
+  color: #ffdc94;
+  background: radial-gradient(circle at 40% 11%, #be6351, var(--garnet) 57%, #330907 80%);
+  border: 3px solid #a37339;
+}
+
+.ns-ruler .ns-play:hover {
+  filter: brightness(1.18);
+}
+.ns-ruler .ns-play svg {
+  width: 58%;
+  fill: currentColor;
+  filter: drop-shadow(1px 1px 1px #341311);
+}
+.ns-play:not(.is-playing) path:last-child,
+.ns-play.is-playing path:first-child {
+  display: none;
+}
+
+.ns-dial {
+  position: relative;
+  height: 55%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--fiber), linear-gradient(#1d0e05, #3f2713);
+  box-shadow:
+    0 2px #edc57f,
+    inset 0 3px 7px #010000,
+    inset 0 0 0 3px #543212;
+  border: 2px solid #74501d;
+  border-radius: 5px;
+  color: #ffda90;
+}
+.ns-year {
+  font: calc(0.29 * var(--stock)) var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.035em;
+  text-shadow: 0 1px 3px #000;
+}
+.ns-dial button {
+  font: calc(0.31 * var(--stock)) var(--reading);
+  width: 22%;
+  height: 100%;
+  color: #dcaf68;
+}
+.ns-dial button:hover {
+  color: #fff0bd;
+}
+.ns-dial button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.ns-scale {
+  position: relative;
+  margin-left: calc(0.15 * var(--stock));
+  height: 80%;
+  touch-action: none;
+}
+.ns-tape svg {
+  position: absolute;
+  width: 100%;
+  top: 18%;
+  height: 45%;
+  stroke: #49270b;
+  overflow: visible;
+}
+.ns-tape svg * {
+  vector-effect: non-scaling-stroke;
+}
+.ns-tape::before {
+  position: absolute;
+  content: '';
+  inset: 17% -10px 36%;
+  border-block: 2px solid #301800;
+  box-shadow:
+    0 1px #f6d18a,
+    inset 0 1px #f6d18a;
+}
+.ns-tape span {
+  position: absolute;
+  top: 68%;
+  transform: translateX(-50%);
+  font: max(14px, calc(0.16 * var(--stock))) var(--display);
+  color: #392008;
+  letter-spacing: 0.03em;
+  text-shadow: var(--engraved);
+}
+
+/* Expand by half a thumb at each end. The thumb's center then lands exactly
+   on the first and last ticks on both native range implementations. */
+.ns-scale input {
+  appearance: none;
+  opacity: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  position: absolute;
+  inset: 0 -15px;
+  width: calc(100% + 30px);
+  height: 100%;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.ns-scale input::-webkit-slider-thumb {
+  appearance: none;
+  width: 30px;
+  height: 40px;
+}
+.ns-scale input::-moz-range-thumb {
+  width: 30px;
+  height: 40px;
+  border: 0;
+}
+.ns-needle {
+  position: absolute;
+  top: -6%;
+  height: 73%;
+  width: 3px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #68211a, #be392c, #601916);
+  box-shadow: 1px 0 #ffdb8b;
+}
+.ns-needle::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: -15px;
+  width: 32px;
+  height: 34px;
+  background: linear-gradient(
+    90deg,
+    #512314,
+    #cb994a 13%,
+    #ffdc82 26%,
+    #bd7836 61%,
+    #d4a560 86%,
+    #5b3106
+  );
+  box-shadow: inset 0 2px 2px #f9cb72;
+  clip-path: polygon(0 0, 100% 0, 93% 65%, 50% 100%, 7% 65%);
+}
+.ns-needle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: -6px;
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(circle at 30% 17%, #ffc4a2, #9e291a 30%, #490907 76%);
+  box-shadow:
+    0 1px #ffda8d,
+    inset 0 2px 2px #270701;
+  border-radius: 50%;
+}
+.ns-pins button {
+  position: absolute;
+  top: -10px;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+}
+.ns-pins button::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  background: linear-gradient(138deg, #fff1b2 -15%, var(--ink-pin) 57%, #250c06);
+  transform: rotate(45deg);
+  box-shadow:
+    0 1px 1px #ffe9a5,
+    inset 1px 1px 2px #120400;
+  outline: 1px solid #684216;
+}
+.ns-pins button.is-current::before {
+  opacity: 0;
+}
+.ns-pins button:hover::before {
+  background: #fff3b2;
+}
+.ns-pins span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 32px;
+  white-space: nowrap;
+  background: var(--fiber), #241609f7;
+  border: 1px solid #ad8a4d;
+  color: #f5ddb3;
+  padding: 7px 14px;
+  font: 17px var(--reading);
+  box-shadow: var(--cast-near);
+  opacity: 0;
+  pointer-events: none;
+}
+.ns-pins button:is(:last-child, [data-pin='1997']) span {
+  left: auto;
+  right: -20px;
+  transform: none;
+}
+.ns-pins button:focus-visible span,
+.ns-pins button:hover span {
+  opacity: 1;
+}
+
+@media (max-width: 700px) {
+  .ns-ruler {
+    padding-inline: 30px;
+    gap: 8px;
+  }
+  .ns-ruler::after {
+    display: none;
+  }
+  .ns-tape span:nth-of-type(even) {
+    display: none;
+  }
+  .ns-tape span:last-of-type {
+    display: block;
+  }
+}

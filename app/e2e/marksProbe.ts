@@ -2,9 +2,7 @@
 // fixture at ?data=<origin> and checks, in the browser, what the look draws of them. Each check
 // renders the scene as the composer's first pass does, linear and before the bloom, into a float
 // target, once with the marks off and once on:
-// - samplers: the look's program with marks reads at most 13 of the 16 a fragment stage is sure
-//   of (12 and the state names' table), as many as without them, since there the routes' cells
-//   head their index table;
+// - samplers: count active fragment samplers and all units bound by the surface program;
 // - sea names: the atlas with the glyph shelf letters its names exactly as the atlas without;
 // - coverage: every mark placed in view changes the pixels of its disc;
 // - the limb: marks past it change nothing anywhere;
@@ -21,6 +19,7 @@ import type { Release } from '../src/data/release';
 import type { SurfaceLayer } from '../src/data/surfaceLayer';
 import { SeaNameLayer } from '../src/look/seaNames';
 import { PACES } from '../src/marks/families';
+import { GLYPH_CELL } from '../src/marks/glyphAtlas';
 import { MARK_GLYPHS } from '../src/marks/glyphs';
 import type { MarkSpec } from '../src/marks/marks';
 import { HEIGHT_LEVELS, MARK_ROW, TABLE_WIDTH } from '../src/marks/marks.glsl';
@@ -33,10 +32,12 @@ import { bootWalk } from '../src/walk/boot';
 
 export interface MarksProbe {
   renderer: string;
-  samplers: { count: number; names: string[] };
-  seaNames: { boxesSame: boolean; namesSame: boolean; shelfRows: number };
+  samplers: { count: number; names: string[]; units: number };
+  seaNames: { boxesSame: boolean; namesSame: boolean; shelfRows: number; eventRows: number };
   covered: { id: string; change: number }[];
   pastLimb: { placed: number; change: number };
+  /** Largest changes in linear light across the same view at full and default lamplight. */
+  dimmer: { glareReduction: number; shadowLift: number };
   light: {
     pose: string;
     /** The cluster's marks placed in view, beside the focal one. */
@@ -152,6 +153,19 @@ async function probe(dataHost: string): Promise<MarksProbe> {
   ].map(([dx, dy], i) => spec(`known-${i}`, [center[0] + (dx ?? 0), center[1] + (dy ?? 0)], i));
   marks.set('probe', known);
   let off = render(false);
+  const dimmer = { glareReduction: 0, shadowLift: 0 };
+  const setting = page.look.params.lamplight!;
+  page.look.params.lamplight = 1;
+  page.look.update(0);
+  const full = render(false);
+  page.look.params.lamplight = setting;
+  page.look.update(0);
+  for (let i = 0; i < full.length; i += 4) {
+    const before = luminance(full, i);
+    const after = luminance(off, i);
+    if (before > 0.5) dimmer.glareReduction = Math.max(dimmer.glareReduction, before - after);
+    if (before < 0.1) dimmer.shadowLift = Math.max(dimmer.shadowLift, after - before);
+  }
   let on = render(true);
   const covered = discs(0.8).map(({ id, indices }) => ({ id, change: change(off, on, indices) }));
 
@@ -347,6 +361,7 @@ async function probe(dataHost: string): Promise<MarksProbe> {
   target.dispose();
 
   const report = {
+    dimmer,
     renderer: rendererName(gl),
     samplers: fragmentSamplers(renderer),
     covered,
@@ -465,7 +480,7 @@ function findMesh(root: Object3D, material: Material): Mesh {
 }
 
 /** The look's program: the active samplers its fragment stage declares, counted by array size. */
-function fragmentSamplers(renderer: WebGLRenderer): { count: number; names: string[] } {
+function fragmentSamplers(renderer: WebGLRenderer): MarksProbe['samplers'] {
   const gl = renderer.getContext() as WebGL2RenderingContext;
   for (const { program } of (renderer.info.programs ?? []) as { program: WebGLProgram }[]) {
     const fragment = (gl.getAttachedShaders(program) ?? []).find(
@@ -480,16 +495,18 @@ function fragmentSamplers(renderer: WebGLRenderer): { count: number; names: stri
     );
     const names: string[] = [];
     let count = 0;
+    let units = 0;
     const active = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number;
     for (let i = 0; i < active; i++) {
       const info = gl.getActiveUniform(program, i);
       if (!info || !SAMPLER_TYPES.has(info.type)) continue;
+      units += info.size;
       const base = info.name.replace(/\[0\]$/, '');
       if (!declared.has(base)) continue;
       names.push(base);
       count += info.size;
     }
-    return { count, names };
+    return { count, names, units };
   }
   throw new Error('no program cuts the marks');
 }
@@ -504,15 +521,21 @@ async function seaNamesAlike(): Promise<MarksProbe['seaNames']> {
   const plain = new SeaNameLayer();
   const marked = new SeaNameLayer(MARK_GLYPHS);
   await Promise.all([plain.ready, marked.ready]);
-  const bytes = (layer: SeaNameLayer) =>
-    (layer.uniforms.lookSeaAtlas.value.image as { data: Uint8Array; height: number }).data;
-  const [a, b] = [bytes(plain), bytes(marked)];
+  const image = (layer: SeaNameLayer) =>
+    layer.uniforms.lookSeaAtlas.value.image as { data: Uint8Array; height: number };
+  const { data: a, height: namesHeight } = image(plain);
+  const { data: b, height: atlasHeight } = image(marked);
+  // The glyphs end before the rows reserved for the selected event's name.
+  // Measure the last cell independently so a change in either allocation is visible.
+  const cells = Array.from(marked.glyphCells?.values() ?? []);
+  const glyphEnd = Math.max(...cells.map((cell) => cell.y + GLYPH_CELL));
   let namesSame = a.length < b.length;
   for (let i = 0; namesSame && i < a.length; i++) namesSame = a[i] === b[i];
   const result = {
     boxesSame: JSON.stringify(plain.boxes) === JSON.stringify(marked.boxes),
     namesSame,
-    shelfRows: (b.length - a.length) / 2048,
+    shelfRows: glyphEnd - namesHeight,
+    eventRows: atlasHeight - glyphEnd,
   };
   plain.dispose();
   marked.dispose();

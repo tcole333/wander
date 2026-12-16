@@ -371,7 +371,9 @@ four 132×132 planes (2-texel border of real neighbor data), each (v − pred) m
   ```
   'WOI1' u8 version | u8 maxLevel | u16 pad | u16 entry[2(4^(maxLevel+1) − 1)]
   ```
-- **`meta.json`:** `id → {name, attrs, color, labelPoint}`, the source and the license.
+- **`meta.json`** holds the source, license and `features` array. Feature 1 is its first
+  entry. Each entry carries a name and a longitude/latitude anchor in `at`. Ecoregions also
+  carry the source's biome number and name.
 - **GPU:** a 132² RGBA8 array plus a 66² mip. Ids are read with `texelFetch`; distance is read with
   filtered `texture()`. The mountain hatch is procedural from the fill id, and its outline comes from
   `dist`.
@@ -381,6 +383,42 @@ four 132×132 planes (2-texel border of real neighbor data), each (v − pred) m
   constant id.
 - **Tint:** fills stop one texel short of a boundary, so the id stair-steps sit under an untinted
   margin. Along coasts, fills are clipped by the surface's shore channel.
+
+The current global bake has 847 RESOLVE ecoregions, 937 USGS assessment provinces and 42 named
+GMBA ranges. Their indices, metadata and tiles total 33.3 MB on disk before filesystem overhead.
+The three layers share a 21.3 MiB GPU pool. The indirection table at L5 takes 72 KiB. A constant
+ecoregion stores its id in the low ten bits of G and its biome in the high six. Tiles supply the
+same biome code from their feature id on decode. The separate USGS catalogue contains 2,121
+known mineral sites. The assessment boundaries and mineral locations describe modern inventories.
+
+#### Dated land use and cities
+
+In `pipeline/`, `uv run prebuild thematic minerals settlement` builds both foundations from the
+pinned sources. The settlement stage aggregates HYDE 3.2.1's baseline to a one-degree grid. Each
+of the 75 observation years has one gzip file under `fd/settlement/<sha16>.bin`. Its ten-byte
+little-endian header holds the magic `WSL1`, an i16 astronomical year, and a u16 width and
+height. The 360 × 180 RGBA8 texels follow, north first from 180°W. Red and green hold total and
+urban people per square kilometre, scaled by `log1p(density) / log1p(10000)`. Blue and alpha
+hold the square root of the cropland and grazing fractions. Code 0 means missing, 1 means an
+estimated zero, and 2–255 represent positive estimates. One active GPU field costs 253 KiB.
+
+Explore and both walks read the last observation at or before their clock, within HYDE's span.
+The Layers panel gives its source year. Scrubbing clears the former field while the new year loads.
+The city catalogue in `fd/settlement/<sha16>.json` holds a name, location and dated population
+samples per site. A seal quotes its source year. Between observations at most a century apart,
+it quotes the earlier count.
+
+Local names have their own switch and dates. The first selection covers five places in California
+in 1846–48. These dates bound the selection, while each place has a longer history. Explore’s
+California link lands on 29 January 1847. One day later the same seal reads San Francisco in
+place of Yerba Buena, the day the ordinance appears. The population and land-use clocks hold
+their separate observations. Credits identifies the sources and the approximate anchors.
+
+The fixture's California land-use fields cover 1500, 1840, 1850 and 1900. To render the world
+view, the Sacramento Valley before the gold discovery and the valley in 1900, run
+`WANDER_GROUND_RENDERS=1 npm run e2e:gpu -- e2e/ground.spec.ts --workers=1` from `app/`
+after `npm run fixture`. The test attaches these views and both sides of the name change,
+then checks the clock in both walks.
 
 ### 3.3 Border steps `fd/borders/s/<sha16>.bin` and previews `fd/borders/p/<sha16>.bin`
 
@@ -1093,10 +1131,10 @@ overview and a 779 KB `all.wev`; together they occupy 2,241,992 B of worker arra
   and the release (`publish-data`, the data server) stops, naming `event-files`, until they match
   the committed lock; `explore` joins the fixture stamp's paths. So after a change to
   `events.tsv.gz`, run `openings`, then `event-files`, and commit the lock. The app bundles the lock
-  (`app/src/explore/openings.ts`) and picks one opening per dive, never one of the visitor's last
-  `openingsRecent`, kept in `localStorage` (`wander.openings.recent`; where storage refuses, the
-  pick goes unremembered); `?opening=Q…` pins one on loopback, and a pin the list lacks fails the
-  dive. Until the overview decodes, or if it fails, the lock draws the opening's mark. The dive
+  (`app/src/explore/openings.ts`). On first arrival the lobby offers Lisbon. Later it picks
+  from outside the visitor's last `openingsRecent` choices. Previewing one leaves that history
+  untouched. Choosing it records it in `localStorage` (`wander.openings.recent`) where available.
+  On loopback `?opening=Q…` pins the preview and the dive. An unknown pin fails the dive. Until the overview decodes, or if it fails, the lock draws the opening's mark. The dive
   lands with the opening focal and its plate pinned, its written line and source on it, unasked.
 - **Committed config:** `pipeline/config/era-bins.yaml` (24 bins in astronomical years, edges −∞,
   −1e5, −4e4, −1e4, −5000, −3000, −2000, −1000, −500, 0, 250, 500, 750, 1000, 1200, 1400, 1500, 1600,
@@ -1307,8 +1345,11 @@ u8 data[frames][96][192]    native grid (3.0): row 0 = 88.57°N (Gaussian latitu
 
 The border step is not in the beat: the runtime finds it from the date (`stepAt`, 3.3), and the
 story's core takes the steps its border beats draw from the borders record. Events are named by qid
-only. The story index (titles, plaque text, beat 1's date, camera and layers) and the article
-pages are built from the same JSON.
+only. The planned story index carries titles, plaque text and beat 1's date, camera and layers. Today
+the lobby and the illustrated articles share the catalog order. Vite builds `/stories/` and
+`/stories/<id>/` from the walk's story parser and lock join. Each beat's id is a fragment in the
+static HTML. The baked images use the bundled release's data host. Reading a page needs neither
+JavaScript nor a WebGL context.
 
 ### 3.8 `app/src/generated/release.json` (committed and bundled; copy at `rel/<id>.json`)
 
@@ -1320,6 +1361,8 @@ pages are built from the same JSON.
   "surface": {"ver", "maxLevel":7, "qLand":[…per level], "c200":[…], "avail":"<base64, 1 bit per node>",
               "bounds":"surf/<ver8>/bounds.bin"},
   "thematic": {"ecoregions":{"ver","maxLevel":5}, "petroleum":{…}, "mountains":{…}},
+  "settlement": {"years":[…75, astronomical], "keys":["fd/settlement/<sha16>.bin", …],
+                 "cities":"fd/settlement/<sha16>.json"},
   "borderSteps": {"ver", "size":1024, "apron":4, "years":[…523, astronomical],
                   "keys":["fd/borders/s/<sha16>.bin", …], "bytes":[…],
                   "previews":{"per":16, "keys":["fd/borders/p/<sha16>.bin", …], "bytes":[…]},
@@ -2068,21 +2111,18 @@ only a failed start or a worker error ends the worker.
     following it. One progress value gives the whole pose (`opening.ts`): the scene's `lamp`
     and ring-swing params and the view's longitude, so the opening needs no program of its own. Any
     press, key or wheel runs the rest of it in 250 ms.
-  - **Lobby:** the instrument turns eastward at 1° of longitude a second at world view, as the Earth
-    does, stops at any input and turns on after 5 s without one; dragging and the wheel work as in
-    the walk. The plaques stand in a column at the left, and the lens shifts right by half the
-    column's reach, which centers the instrument beside it. Tambora stands first, then
-    Magellan–Elcano (1519–1522), each with its title, years, blurb and Begin. Their medallions share
-    the same gilt cuts and dark brass bezel: Tambora's volcano and Magellan's ship under sail.
-    Explore's plaque, All of History (10,000 BCE – 2000) under an armillary, stands last wherever
-    the release names its event index (3.4); a release without one, as the bundled release is until
-    the event files are published, shows the stories' plaques alone.
-    Hover and keyboard focus light each plaque's edge and ember. Short windows scroll the column.
+  - **Lobby.** The globe turns slowly, pauses at any input and resumes after 5 s without one.
+    Resting the pointer on the light holds the turn for a click. The lens shifts right by half
+    the reach of the left column. Wider windows bring the globe closer. Explore the globe leads
+    the column with a question about one event in the openings lock (3.4). A light on the turning
+    globe names its place and year. Both controls lead to that event. The guided stories follow,
+    each with its medallion, title and years. Short windows scroll the column. A release without
+    the event index offers the guided stories alone.
     The ambient events merge both locks' glows (3.9), alternating their ranked picks, keeping
     each at least 450 km from those already taken and stopping at 120 across the whole lobby:
     small hazes of pale brass with no core and a slow, shallow breath, additive and unlit, in
     three's built-in points material, compiled in the precompile. They stay faint and apart, so the
-    chosen story's ember stands out. There is no hover queue yet; the dive's readiness gate covers
+    opening's light stands out. There is no hover queue yet; the dive's readiness gate covers
     beat 1. The walk's knurled brass sound knob stands at the top right beside Credits. It and M
     show and change the same remembered mute before any audio context exists; neither unlocks
     sound in the lobby. One mark and one knob stay mounted for the whole visit (`story/ui/chrome.ts`).
@@ -2091,21 +2131,19 @@ only a failed start or a worker error ends the worker.
     both) in the card's brass frame, on the room darkened as if the lamp had turned to the sheet.
     Its attributions open in a tab of their own, so the walk keeps its place. `/credits` stays for
     direct links and new tabs.
-  - **Folds:** the beat card and Meanwhile each fold down to their heads, so a visitor can clear
-    the globe of either without leaving the story (`story/ui/fold.ts`). A small brass knob in the
-    head, the sound knob's metal in miniature, folds and unfolds on a click, Enter or Space. The
-    card keeps its date line and title and follows the walk on to each beat; Meanwhile keeps its
-    heading. A folded card no longer pushes the globe aside: its reach counts as 0 for the lens
-    shift, so the lens eases back to the page's center, and unfolding brings the shift back. A
-    fold holds across beats and across both stories, remembered per viewer in `localStorage`
-    (`wander.fold.card`, `wander.fold.meanwhile`), or for the visit alone where storage refuses.
-    Under `prefers-reduced-motion` a fold is instant, and the globe takes its new place at once.
-  - **Return:** WANDER at the top left and Escape bring the lobby back from a beat, a break-out or
-    an unfinished dive. Escape first closes Credits when its panel is open. The card and Meanwhile
-    withdraw along their arrival paths, with the Resume plaque, legend and borders' year plate;
-    the ruler lowers as the camera flies back to the view the visitor left in the lobby, using the
-    walk's van Wijk-Nuij path and easing. The lens eases back beside the plaques, the story's
-    effects fade as the ambient glows return, and the plaques and Credits come in at the landing.
+  - **Story card and Elsewhere.** Read more opens the full narrative, illustration and its credit.
+    Sources remain available at either depth. The brass knob folds the card to its date and title.
+    A folded card's reach counts as zero for the lens shift. The fold holds across beats and stories
+    in `localStorage` (`wander.fold.card`), or for the visit where storage refuses. Under
+    `prefers-reduced-motion` a fold and its lens shift are instant. Elsewhere starts closed. Choosing
+    one of its entries closes it, flies there and, in a story, dates and marks the visit and gives
+    its source. Resume returns to the original beat. A dated cue on Tambora's ruler links the
+    eruption to New England, with a return cue for visitors who follow it.
+  - **Return.** WANDER at the top left and Escape bring the lobby back from a beat, a break-out or
+    an unfinished dive. An open disclosure or Credits panel takes Escape first. The ruler lowers
+    and the story's effects fade as the ambient glows return. A story returns to the previous
+    lobby pose. Leaving Explore frames the next invitation if it has changed. Both use the walk's
+    van Wijk-Nuij path and easing, with the plaques and Credits returning at landing.
     The turn resumes after the usual five seconds without input. The knob moves back beside
     Credits in one motion. The flight whirs while the cues and volcanic bed fade to museum room
     tone, which plays on in the lobby; at the landing the sound engine forgets the noise no sound
@@ -2196,13 +2234,14 @@ only a failed start or a worker error ends the worker.
   - **API:** use `compileAsync` where `KHR_parallel_shader_compile` exists. Firefox on macOS lacks it
     [M `e1/results/browser-features-firefox.json`: Firefox 156; the pre-launch rerun checks
     Windows], so there one material compiles per frame.
-- **Fragment samplers:** the surface program may read 13 of the 16 guaranteed with Explore's
-  marks, keeping three spare. It reads 12: the height and shore pools, the sea-name atlas, the
-  climate field, the border array (3.3; none where the release names no steps, which reads 11),
-  four route textures, the environment, three's DFG table and the lamp's shadow. Where Explore
-  stands its marks read their table, and the routes' cells head their index table rather than take
-  a texture of their own, so the program still reads 12 (`e2e/marks.spec.ts` holds them). Adding
-  one needs a check against those counts.
+- **Fragment samplers:** the full surface uses 15. Height and shore, the sea-name atlas,
+  climate, borders, route geometry and state, the environment, three's DFG table and the lamp's
+  shadow take ten. Explore's marks and the state names take one each. The physical overlays
+  share a pool and an indirection table, and dated land use takes one field. The vertex stage
+  also reads the edge table, bringing the program to 16 texture units. `e2e/marks.spec.ts`
+  checks both counts. The static route texture holds a pair of floats per cell (offset and
+  count), four RGBA texels per arc, then a float per arc reference. Only the small state
+  texture changes with time.
 - **Marks:** Explore's marks are part of the surface program (section 2, Event marks), so they add
   no program to compile, and read the height pool the look already samples for each seal's
   anchor; `lookMarksOn` false skips them, and where the release names no event index (and the
@@ -2229,9 +2268,9 @@ only a failed start or a worker error ends the worker.
   a log line, failed audio leaves silence, and a label whose troika sync has not resolved within
   `labelSyncTimeout` is logged and skipped.
 - **Unusable renderer:** no WebGL2, or `failIfMajorPerformanceCaveat` failing, sends the visitor to the
-  article pages. `?gl=software` overrides this for CI. Milestone 1 has no article pages: a browser
-  that gives no WebGL 2 context, or a shader that does not link, gets the story's card in the room
-  (owner decision 21).
+  article pages. A missing WebGL 2 context or a shader link failure opens the illustrated story
+  index, or the chosen story if there is one. The major-performance-caveat check and its
+  `?gl=software` override remain part of the quality-tier work.
 - **Context loss:** call `preventDefault`, then show the instrument backdrop with the story text still
   readable. On `webglcontextrestored`, re-run the boot GPU init (pools, programs, roots and the current
   view) from the byte cache, which keeps audio, story, camera, time and layers. With no restore within
@@ -2304,7 +2343,8 @@ min(8, CPUs), with spawn-context worker processes. `media` also takes `--offline
 | `borders` | Cliopatria v0.2.0's polities + `pipeline/config/borders/` (`hierarchy.yaml`, `rules.yaml`, the era correction files and `acknowledged.yaml`) + NE land and lakes → a WBF2 field per step (`fd/borders/s/`), WBP2 preview chunks (`fd/borders/p/`), `polities.json` (`fd/borders/m/`) and the CC BY notice (`lic/`), skipping steps whose inputs are unchanged (`build/cache/borders/`), the review queue and the lakes and land `verify:bake` reads (3.3, 7.2). The global profile bakes every step, the fixture two from its excerpt, and the region profile none | about 22 CPU-seconds a step: about 41 min for all 529 with 8 workers on the M5 when every key changes, after 6 min selecting every step for the carry-through, 9 s when none changed; 38 s for the fixture's two steps with 8 workers [M] | local |
 | `names` | the borders record and cache (each step's Plain and carried land) + NE land + `pipeline/config/names.yaml` + the faces' WOFF files in `app/node_modules/@fontsource/` → the state names' chunks (`fd/names/`), each name fitted on its pieces, short and full, at its levels, its placements kept in `build/cache/names/`; fails on a character a name's face lacks (3.3, Names). The global and fixture profiles name every step they bake, the region profile none | 5.2 min for all 523 steps with 8 workers when nothing is cached (24 CPU-minutes), 53 s when everything is; 11 s for the fixture's two steps [M] | local |
 | `thematic` | RESOLVE, USGS petroleum, the 42 ranges → `.wot` + index + meta | RESOLVE `make_valid` 36 s + `coverage_simplify` 14 s [M]; rasterize + EDT ~2-5 min per layer [E] | local |
-| `labels` | range names → `lb/*.json` and the fontTools `.woff` subset; the state names come from `names`. Fails if any code point in any label (spaces and punctuation included) is missing from the subset. | seconds | local |
+| `settlement` | HYDE 3.2.1 baseline and Reba, Reitsma and Seto’s city tables → 75 dated fields (3.1 MB) and 1,744 city sites (231 KB), section 3.2 | dominated by unpacking the global HYDE grids | local |
+| `labels` | The first regional range labels use the anchors in the mountains’ metadata and the walk’s display face. The planned lettered labels use `lb/*.json` and a fontTools `.woff` subset. State names come from `names`. | seconds | local |
 | `events` | the pinned export + `event-classes.yaml` + `events-curated.yaml` → the scored table `ev/events.tsv.gz` for Meanwhile and lobby picks (3.4), with all accepted rows | 1 s for 29,649 events [M] | local |
 | `openings` | `explore/openings.yaml` + `ev/events.tsv.gz` in the profile's output root → the committed `explore/openings.lock.json` (3.4); it stops, naming `events`, when the events record's `inputs` differ from the current export and configs | under 1 s [M] | local |
 | `event-files` | that table and its pinned local export + the event, era and region configs + `explore/openings.lock.json`, whose openings join the overview → versioned overview and all-events `.wev`, or era pages above the thresholds, with percentile scores and display parents (3.4); runs for the fixture too | about 1 s for 30,070 rows [M] | local |
@@ -3029,7 +3069,8 @@ E-number means that experiment sets it. Paired values are lite / full.
 | `reviewKm2`, `duplicateShare` | 2,000 km², 0.5 | build rules in `rules.yaml` (3.3): two polities overlapping past `reviewKm2` go to the review queue, and past `duplicateShare` of the larger need an `overlap` correction | the history pass |
 | `l7WarnViewKm` | 400 | build warning: close beat outside L7 regions | author note |
 | `eventQueryHz` | 30 | event query rate while moving | E5 |
-| `eventMarkers`, `eventLabels` | 80 / 140, 24 / 40 | event detail budget | eye, when explore opens |
+| `eventWorld` | 4 marks at 5.9 globe radii above the surface | includes visible parent outlines and excludes the pin. A fourfold drop in height doubles the allowance up to the tier ceiling | eye, when Explore opens |
+| `eventMarkers`, `eventLabels` | 80 / 140, 24 / 40 | event detail ceilings | eye, when Explore opens |
 | `parentSplitPx`, `parentMergePx` | 150, 120 px | parent → children switch | eye |
 | `declutterPerCell`, `declutterCellMarks` | 2 per cell, 4 marks across (64 CSS px at 16 px marks, 176 at 44) | event declutter: the cell scales with the marks' size | eye |
 | `hysteresisScore` | 20 on the 0-1000 score scale | margin to displace an incumbent | eye |

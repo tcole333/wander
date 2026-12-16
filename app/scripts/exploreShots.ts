@@ -991,14 +991,14 @@ async function labelRenders(browser: Browser, report: Record<string, unknown>): 
       { timeout },
     );
     await page
-      .locator('.wu-meanwhile .wu-mw-entry')
-      .first()
+      .locator('.wu-mw-head')
       .waitFor({ state: 'visible', timeout: 15_000 })
       .catch(() => console.log(`${opening.name}: Meanwhile gave no entry`));
     await settleLive(page);
     await shoot(page, `opening-${opening.name}`, `The dive onto ${opening.name}, landed`);
     const entry = page.locator('.wu-meanwhile .wu-mw-entry').first();
-    if (!flown && (await entry.isVisible())) {
+    if (!flown && (await page.locator('.wu-mw-head').isVisible())) {
+      await page.locator('.wu-mw-head').click();
       flown = true;
       const label = await entry.locator('.wu-mw-label').textContent();
       await entry.click();

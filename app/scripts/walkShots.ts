@@ -201,6 +201,7 @@ try {
   }
 
   // A break-out: the visitor chooses Meanwhile's first entry, and the camera flies there.
+  await page.locator('.wu-mw-head').click();
   await page.locator('.wu-mw-entry').first().click();
   await page.waitForFunction(
     () => {

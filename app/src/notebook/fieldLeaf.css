@@ -1,0 +1,141 @@
+.fn-book .fn-field {
+  --pen: #822e25;
+  &[data-reader='geography'] {
+    --pen: #1b5257;
+  }
+  &[data-reader='materials'] {
+    --pen: #62421e;
+  }
+  nav {
+    display: flex;
+    border-bottom: 1px solid #65451f66;
+    margin-bottom: 6px;
+  }
+  .ns-copy {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex: auto;
+    min-height: 32px;
+    font: clamp(12px, 1.17vw, 15px) var(--display);
+    color: #67492e;
+    svg {
+      width: 17px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    &[aria-pressed='true'] {
+      color: var(--pen);
+      box-shadow: 0 2px var(--pen);
+    }
+  }
+  .fn-art {
+    mix-blend-mode: multiply;
+    height: clamp(40px, 8.1vh, 78px);
+  }
+  h1 {
+    margin: 4px 0 5px;
+    font-size: clamp(23px, 2vw, 29px);
+  }
+  .fn-hand {
+    color: var(--pen);
+    text-align: center;
+    text-wrap: balance;
+    font:
+      24px/1.05 Reed,
+      cursive;
+    min-height: 50px;
+    transform: rotate(-1deg);
+  }
+  &[data-reader='materials'] .fn-hand {
+    font:
+      19px/1.27 Bell,
+      cursive;
+  }
+  &[data-reader='geography'] .fn-hand {
+    font:
+      19px/1.35 Vale,
+      cursive;
+  }
+  .fn-plate {
+    margin: 6px 0 10px;
+    border-bottom: 1px solid #75502f77;
+    color: var(--pen);
+  }
+  .fn-years {
+    position: relative;
+  }
+  .fn-bars {
+    display: flex;
+    gap: 6px;
+    align-items: end;
+    min-height: 50px;
+    margin-bottom: 4px;
+  }
+  .fn-bars span {
+    width: 25%;
+    text-align: center;
+    color: #67482a;
+    font: 16px/24px var(--reading);
+    font-variant-numeric: tabular-nums;
+    border-bottom: 1px solid #70553466;
+  }
+  .fn-bars .active {
+    color: var(--pen);
+    font-weight: 700;
+    box-shadow: inset 0 -2px var(--pen);
+    background: #ad773919;
+  }
+  .fn-bars i {
+    display: block;
+    margin: 0 auto;
+    background: #69482966;
+    width: 57%;
+  }
+  .fn-bars .active i {
+    background: var(--pen);
+  }
+  &:not([data-reader='energy']) .fn-bars i {
+    height: 9px !important;
+    width: 1px;
+  }
+  .fn-result {
+    text-align: center;
+    font: 600 15px/1.25 var(--reading);
+    padding: 2px 0 6px;
+  }
+  .fn-years input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    cursor: ew-resize;
+    appearance: none;
+    opacity: 0;
+  }
+  .fn-years input::-webkit-slider-thumb {
+    appearance: none;
+    width: 25%;
+  }
+  .fn-years input::-moz-range-thumb {
+    width: 25%;
+  }
+  .fn-years:has(:focus-visible) {
+    outline: 1px solid var(--pen);
+    outline-offset: 2px;
+  }
+}
+.fn-field ~ .fn-prose p {
+  font-size: 16px;
+  line-height: 1.29;
+}
+@media (max-width: 430px) {
+  .fn-book .fn-field .ns-copy svg {
+    display: none;
+  }
+}

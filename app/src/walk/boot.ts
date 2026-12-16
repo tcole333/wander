@@ -41,6 +41,10 @@ import { lobbyPlaces } from '../lobby/places';
 import { attachBorderSteps } from '../borders/clockBorders';
 import { createSurfaceLook } from '../look/surfaceLook';
 import { MARK_GLYPHS } from '../marks/glyphs';
+import { GroundLayers } from '../ground/layers';
+import { GROUND_GLYPHS } from '../ground/places';
+import { ThematicTiles } from '../ground/thematic';
+import { SettlementField } from '../ground/settlement';
 import { summarizeFrames } from '../perf/frameStats';
 import type { MemoryAccount } from '../perf/memory';
 import { FrameContext } from '../scene/frameContext';
@@ -59,6 +63,7 @@ import { ViewControl } from '../view/viewControl';
 import { drawnView, reliefForWidth, type ViewState } from '../view/viewState';
 import type { Choice, Mode } from './mode';
 import { EXPLORE_TITLE, EXPLORE_YEARS } from '../explore/copy';
+import { openingForDive } from '../explore/openings';
 import { startExplore } from '../explore/explore';
 
 /** The whole instrument: the widest view the zoom allows, where the view starts by default. */
@@ -253,12 +258,31 @@ async function assemble(
   // names them: Explore's borders and the walks' border beats follow the world clock through them.
   // Without them neither draws borders. Where the release names the state names too, the look
   // cuts them with the borders.
+  const thematic = release.thematic
+    ? new ThematicTiles(renderer, streamer, release.thematic, release.dataHost)
+    : null;
+  if (thematic) made.push(() => thematic.dispose());
+  const settlement = release.settlement
+    ? new SettlementField(release.settlement, release.dataHost)
+    : null;
+  if (settlement) made.push(() => settlement.dispose());
+  const hasGround = Boolean(thematic || settlement || release.minerals || release.oil);
   const look = createSurfaceLook(streamer.pools, release.surface, {
-    ...(explore ? { marks: MARK_GLYPHS } : {}),
+    ...(hasGround
+      ? { marks: { ...MARK_GLYPHS, ...GROUND_GLYPHS } }
+      : explore
+        ? { marks: MARK_GLYPHS }
+        : {}),
+    ...(thematic ? { thematic: thematic.uniforms } : {}),
+    ...(settlement ? { settlement: settlement.uniforms } : {}),
     ...(release.borderSteps ? { borderSteps: BORDER_TIER } : {}),
     ...(release.borderSteps && release.names ? { names: release.names.glyphs } : {}),
   });
   made.push(() => look.dispose());
+  const ground = hasLobby
+    ? new GroundLayers(host, renderer.domElement, release, look, streamer, thematic, settlement)
+    : null;
+  if (ground) made.push(() => ground.dispose());
   const borders = attachBorderSteps(renderer, look.material, streamer, release, BORDER_TIER);
   if (borders) made.push(() => borders.dispose());
   const clearance = new ClearanceField(layer);
@@ -315,6 +339,25 @@ async function assemble(
   // dive would keep all its UI and images.
   let mode: Mode | null = null;
   let story: StoryParts | null = null;
+  const zoomRelief = (km: number) =>
+    cameraParams.reliefByZoom
+      ? reliefForWidth(km, cameraParams.reliefNear, cameraParams.reliefFar)
+      : undefined;
+  control.zoomAt = (x, y) => {
+    if (!mode || story) return null;
+    // A pixel at world scale can be tens of kilometres. Anywhere on a seal, hold its
+    // precise anchor, so even wheel coordinates rounded to whole pixels keep it in reach.
+    const id = look.marks?.hit(((x + 1) * innerWidth) / 2, ((1 - y) * innerHeight) / 2);
+    const seal = id && look.marks?.span(id);
+    return rig.zoomAt(
+      camera,
+      museum.globeMount,
+      seal ? (2 * seal.x0) / innerWidth - 1 : x,
+      seal ? 1 - (2 * seal.y0) / innerHeight : y,
+      (km) => relief(look.params, zoomRelief(km)),
+      cameraParams.faceCamera,
+    );
+  };
   const globeFrame = new FrameContext();
   const sound = hasLobby ? createWalkAudio() : null;
   if (sound) made.push(() => sound.dispose());
@@ -364,12 +407,21 @@ async function assemble(
     onStory(choice);
     if (!sound) throw new Error('the page has no lobby to begin from');
     let next: Mode;
+    const preview =
+      start === 'explore' && choice.kind === 'explore'
+        ? new URLSearchParams(location.search)
+        : undefined;
     if (choice.kind === 'explore') {
       if (!explore) throw new Error('the page has no Explore to begin');
       next = startExplore({
+        oil: ground?.oil,
+        opening: openingForDive(location, choice.opening),
+        northSea: preview?.has('northSea'),
         root: host,
         canvas: renderer.domElement,
-        chrome: chrome?.parts,
+        renderer,
+        onReach: cardReachChanged,
+        chrome: [...(chrome?.parts ?? []), ...(ground?.chrome ?? [])],
         control,
         sound,
         arrive,
@@ -401,11 +453,14 @@ async function assemble(
       story = started.parts;
     }
     mode = next;
+    ground?.show(next.visit, next.seek);
+    if (preview?.has('ekofisk') && !preview.has('northSea')) ground?.oil?.visit('fields');
     sound.start(arrive === 'fly');
     measureLens();
     return next;
   };
   const finish = () => {
+    ground?.hide();
     mode?.end();
     mode = null;
     story = null;
@@ -498,11 +553,11 @@ async function assemble(
     lobby?.update(dt, camera);
     for (const { effects } of prepared.values()) effects.background(mode === null);
     mode?.beforeCamera(now, dt);
-    control.step(now, dt);
     frameLens(dt);
+    control.step(now, dt);
     const current = control.current;
-    if (cameraParams.reliefByZoom) {
-      const k = reliefForWidth(current.viewKm, cameraParams.reliefNear, cameraParams.reliefFar);
+    const k = zoomRelief(current.viewKm);
+    if (k !== undefined) {
       look.params.kLand = k;
       look.params.kSea = k;
     }
@@ -522,13 +577,15 @@ async function assemble(
     const viewport = { width: innerWidth, height: innerHeight };
     streamer.update(camera, viewport, museum.globeMount);
     // A story's effects set the look's layers and ash, so the mode runs before the look's update.
+    globeFrame.place(camera, museum.globeMount, viewport);
     if (mode) {
-      globeFrame.place(camera, museum.globeMount, viewport);
       mode.afterPlace(globeFrame, now);
-    }
+      ground?.update(globeFrame, drawn, now);
+    } else lobby?.place(globeFrame);
     look.update(now / 1000);
     museum.render(camera);
     mode?.ui(drawn, now);
+    ground?.placeNames(globeFrame, drawn.viewKm);
     chrome?.update();
     sound?.update(mode?.audio() ?? null, drawn, dt, lobby?.returning);
 
@@ -575,6 +632,8 @@ async function assemble(
     ready,
     inspectMemory(account) {
       streamer.inspectMemory?.(account);
+      thematic?.inspectMemory(account);
+      settlement?.inspectMemory(account);
       look.inspectMemory?.(account);
       borders?.inspectMemory(account);
       for (const { effects } of prepared.values()) effects.inspectMemory?.(account);
@@ -666,6 +725,7 @@ function startStory(
     },
     afterPlace(frame, nowMs) {
       effects.update(walk.state(), frame, nowMs / 1000, strength);
+      ui.placeVisit(frame);
     },
     ui(drawn) {
       ui.update(walk.state(), drawn, effects.climate(), effects.borders());
@@ -738,11 +798,11 @@ function deepestLevel(layer: SurfaceLayer, lon: number, lat: number): number {
 }
 
 /** The relief the vertex shader draws, which the camera's clearance must clear. */
-function relief(params: Params): Relief {
+function relief(params: Params, k?: number): Relief {
   const flat = params.flatRelief === true;
   return {
-    kLand: flat ? 0 : Number(params.kLand),
-    kSeaEff: flat || params.bathymetry !== true ? 0 : Number(params.kSea),
+    kLand: flat ? 0 : (k ?? Number(params.kLand)),
+    kSeaEff: flat || params.bathymetry !== true ? 0 : (k ?? Number(params.kSea)),
   };
 }
 

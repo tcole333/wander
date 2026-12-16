@@ -15,6 +15,7 @@ import {
   MARKS_PERTURB,
 } from '../marks/marks.glsl';
 import { SEA_NAMES_MAX } from './seaNames';
+import { THEMATIC_PARS, SETTLEMENT_PARS } from '../ground/material';
 
 /** The look's fragment chunks, each replacing or following one of three's includes. */
 export interface LookFragment {
@@ -31,18 +32,26 @@ export interface LookFragment {
 }
 
 /** The look's chunks, with the marks cut in when `marks`. */
-export function lookFragment({ marks }: { marks: boolean }): LookFragment {
+export function lookFragment({
+  marks,
+  thematic = false,
+  settlement = false,
+}: {
+  marks: boolean;
+  thematic?: boolean;
+  settlement?: boolean;
+}): LookFragment {
   return {
-    pars: lookFragmentPars(marks),
+    pars: lookFragmentPars(marks, thematic, settlement),
     color: LOOK_FRAGMENT_COLOR,
     roughness: LOOK_FRAGMENT_ROUGHNESS,
     metalness: LOOK_FRAGMENT_METALNESS,
     normal: LOOK_FRAGMENT_NORMAL,
-    specular: marks ? `${LOOK_FRAGMENT_SPECULAR}${MARKS_LIGHT}\n` : LOOK_FRAGMENT_SPECULAR,
+    specular: lookSpecular(marks) + (marks ? MARKS_LIGHT : ''),
   };
 }
 
-const lookFragmentPars = (marks: boolean) => /* glsl */ `
+const lookFragmentPars = (marks: boolean, thematic: boolean, settlement: boolean) => /* glsl */ `
 uniform highp sampler2DArray wanderHeight;
 uniform highp sampler2DArray wanderShore;
 uniform float wanderQLand[${SURFACE_LEVELS}];
@@ -75,6 +84,7 @@ uniform float lookRiverPx;
 uniform float lookGraticule;
 uniform float lookNoise;
 uniform float lookPolish;
+uniform float lookLamplight;
 uniform float lookCoarse;
 // The camera in the globe frame, set before each draw.
 uniform vec3 lookCamLocal;
@@ -449,6 +459,8 @@ ${marks ? MARKS_DECLARATIONS : ''}struct LookSurface {
   float wash;${marks ? '\n  // The marks cut into it (marks.glsl.ts).\n  LookMarks marks;' : ''}
 };
 ${marks ? MARKS_FUNCTIONS : ''}
+${thematic ? THEMATIC_PARS : ''}
+${settlement ? SETTLEMENT_PARS : ''}
 LookSurface lookSurface() {
   LookSurface o;
   LookFootprint fp;
@@ -576,7 +588,10 @@ LookSurface lookSurface() {
   o.wash = 0.0;
   o.albedo = max(mix(seaColor, landColor, land), 0.0);
   o.roughness = clamp(mix(seaRough, landRough, land), 0.05, 1.0);
-  o.metalness = clamp(mix(seaMetal, landMetal, land), 0.0, 1.0);${marks ? MARKS_APPLY : ''}
+  o.metalness = clamp(mix(seaMetal, landMetal, land), 0.0, 1.0);
+  ${thematic ? 'applyGeography(o.albedo,o.roughness,o.land*(1.0-o.river));' : ''}
+  ${settlement ? 'applySettlement(o.albedo,o.roughness,o.land*(1.0-o.river));' : ''}
+  ${marks ? MARKS_APPLY : ''}
 
   if (lookDebug == 1) {
     // Height: the fragment's in gray, red where it and the vertex's differ by more than 100 m.
@@ -635,11 +650,22 @@ const LOOK_FRAGMENT_METALNESS = /* glsl */ `
  * they stay a recessed inlay, never brighter than the lit land. A border's etched cut reflects no
  * more than lookCutCap, under the bloom's threshold.
  */
-const LOOK_FRAGMENT_SPECULAR = /* glsl */ `
+const lookSpecular = (marks: boolean) => /* glsl */ `
   float lookSeaLit = max(lookS.land, lookS.names * 0.4);
   float lookSeaSpec = mix(mix(0.3, 1.0, smoothstep(0.45, 1.0, lookS.zoom)), 1.0, lookSeaLit);
   reflectedLight.directSpecular *= lookSeaSpec;
   reflectedLight.indirectSpecular *= lookSeaSpec;
+  // Roll off the bright reflection of both the spot and the room before they bloom.
+  // As the glare recedes, a little diffuse fill keeps the unlit slopes legible.
+  float inlay = ${marks ? 'max(lookS.cut, lookS.marks.cover)' : 'lookS.cut'};
+  vec3 shine = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+  float glare = max(dot(shine, vec3(0.2126, 0.7152, 0.0722)) - 0.09, 0.0);
+  float lamp = clamp(lookLamplight, 0.15, 1.0);
+  float k = mix(1.0 / (1.0 + (1.0 / lamp - 1.0) * glare), 1.0, inlay);
+  reflectedLight.directSpecular *= k;
+  reflectedLight.indirectSpecular *= k;
+  vec3 fill = mix(vec3(0.12, 0.10, 0.08), lookS.albedo, 0.55);
+  reflectedLight.indirectDiffuse += fill * (0.23 * (1.0 - lamp) * lookS.land * (1.0 - inlay));
   if (lookS.cut > 0.0) {
     vec3 lookCutLit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse +
       reflectedLight.directSpecular + reflectedLight.indirectSpecular;

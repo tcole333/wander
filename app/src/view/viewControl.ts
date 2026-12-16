@@ -34,6 +34,9 @@ interface Flight {
   durationMs: number;
 }
 
+/** Recenter a damped zoom step on the place under the pointer, until it leaves the globe. */
+type ZoomAnchor = (view: ViewState) => ViewState | null;
+
 export class ViewControl {
   current: ViewState;
   /** Where input has sent the view; `current` follows it. */
@@ -42,6 +45,10 @@ export class ViewControl {
   /** The zoom's limits in km, set by the page: the closest a view may come, by where it is. */
   minKmAt: (view: ViewState) => number = () => 30;
   maxKm = Infinity;
+  /** Pick on the drawn globe, in normalized device coordinates. Other modes zoom about center. */
+  zoomAt?: (x: number, y: number) => ZoomAnchor | null;
+  #anchor: { x: number; y: number; center: ZoomAnchor } | null = null;
+  #element: HTMLElement | null = null;
   /** Called when the visitor moves the view: a drag, a tilt, the wheel or a key. */
   onInput: () => void = () => {};
   /** Whether the arrow keys pan and tilt. */
@@ -67,11 +74,13 @@ export class ViewControl {
     if (!on) {
       this.#held.clear();
       this.#drag = null;
+      this.#anchor = null;
     }
   }
 
   /** Flies to `view`, or jumps there. */
   go(view: ViewState, instant = false): void {
+    this.#anchor = null;
     const to = this.#clamp(view);
     if (instant) {
       this.current = { ...to };
@@ -108,6 +117,7 @@ export class ViewControl {
 
   step(nowMs: number, dtS: number): void {
     if (this.#held.size > 0) {
+      this.#anchor = null;
       this.stop();
       this.goal = this.#keyed(this.goal, Math.min(dtS, 0.1));
     }
@@ -121,7 +131,43 @@ export class ViewControl {
       return;
     }
     this.goal = this.#clamp(this.goal);
-    this.current = this.settled ? { ...this.goal } : damp(this.current, this.goal, dtS, DAMP_S);
+    const settled = this.settled;
+    this.current = settled ? { ...this.goal } : damp(this.current, this.goal, dtS, DAMP_S);
+    if (this.#anchor) {
+      // Center follows the actual width throughout the ease. Interpolating between two centers
+      // would sweep the place off the screen long before the camera reached its destination.
+      const centered = this.#anchor.center(this.current);
+      if (centered) {
+        this.current = this.#clamp(centered);
+        this.goal = this.#clamp({ ...this.goal, lon: centered.lon, lat: centered.lat });
+      }
+      if (!centered || settled) this.#anchor = null;
+    }
+  }
+
+  /** The wheel on the canvas or forwarded by a plate above it. */
+  wheel(event: WheelEvent): void {
+    event.preventDefault();
+    if (!this.enabled) return;
+    this.stop();
+    this.onInput();
+    const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+    // A trackpad pinch arrives as ctrl+wheel with small deltas, so it zooms faster per pixel.
+    const rate = event.ctrlKey ? PINCH_RATE : WHEEL_RATE;
+    const minKm = this.minKmAt(this.goal);
+    const next = zoomView(this.goal, event.deltaY * lines, minKm, this.maxKm, rate);
+    if (next.viewKm === this.goal.viewKm) return;
+    this.goal = next;
+    if (!this.#element || !this.zoomAt) return;
+    const { left, top, width, height } = this.#element.getBoundingClientRect();
+    if (!width || !height) return;
+    const x = (2 * (event.clientX - left)) / width - 1;
+    const y = 1 - (2 * (event.clientY - top)) / height;
+    // Keep one pick through a burst. Picking afresh as the camera clears a hill would magnify
+    // even a fraction of a pixel of drift on the way down from world scale.
+    if (this.#anchor?.x === x && this.#anchor.y === y) return;
+    const center = this.zoomAt(x, y);
+    this.#anchor = center && { x, y, center };
   }
 
   /**
@@ -129,6 +175,7 @@ export class ViewControl {
    * Returns what takes the listeners off again.
    */
   attach(element: HTMLElement): () => void {
+    this.#element = element;
     const listeners = new AbortController();
     const { signal } = listeners;
     this.#widthPx = element.clientWidth || this.#widthPx;
@@ -181,6 +228,7 @@ export class ViewControl {
         const dx = event.clientX - drag.x;
         const dy = event.clientY - drag.y;
         if (dx === 0 && dy === 0) return;
+        this.#anchor = null;
         this.onInput();
         drag.x = event.clientX;
         drag.y = event.clientY;
@@ -197,25 +245,13 @@ export class ViewControl {
     element.addEventListener('pointerup', end, { signal });
     element.addEventListener('pointercancel', end, { signal });
     element.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
-    element.addEventListener(
-      'wheel',
-      (event) => {
-        event.preventDefault();
-        if (!this.enabled) return;
-        this.stop();
-        this.onInput();
-        const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
-        // A trackpad pinch arrives as ctrl+wheel with small deltas, so it zooms faster per pixel.
-        const rate = event.ctrlKey ? PINCH_RATE : WHEEL_RATE;
-        const minKm = this.minKmAt(this.goal);
-        this.goal = zoomView(this.goal, event.deltaY * lines, minKm, this.maxKm, rate);
-      },
-      { passive: false, signal },
-    );
+    element.addEventListener('wheel', (event) => this.wheel(event), { passive: false, signal });
     return () => {
       listeners.abort();
       this.#held.clear();
       this.#drag = null;
+      this.#anchor = null;
+      this.#element = null;
     };
   }
 

@@ -145,6 +145,14 @@ Oil comes first, as the Century of Oil's production layer. The USGS provinces an
 shapes, and sources give the years each was worked. Every worked deposit of an era shows, dramatic
 history or not, so the pattern a visitor sees is real rather than chosen.
 
+The first annual record covers 1932–2000. A country’s drop belongs at its label. Assigning the
+whole estimate to a petroleum province would imply knowledge of which wells produced it.
+On the Norwegian shelf, reports identify the producing fields, so each drop sits inside a
+field’s outline. Only a year with positive oil output earns a drop. In the register a recorded
+zero keeps its baseline and a missing year leaves a gap. Countries report in metric tonnes and
+fields in standard cubic metres. The two scales stay separate. Discovery, first production and
+movement to a destination each need their own evidence.
+
 ## Links between events
 
 - **Draw what moved, write what it meant.** A line drawn between places is a claim that cannot say
@@ -174,7 +182,7 @@ no single dataset, so they are curated with a source for each, as Magellan's rou
 | Culture | place names of their date; faiths; foundings | Pleiades for the ancient world and Wikidata after; Wikidata's foundings, with the Religious Characteristics of States from 1900 |
 | Governance | borders, states, capitals, polity names; wars, battles, treaties, revolutions | Cliopatria; the event index |
 | Infrastructure | settled land and farms; cities; roads, sea lanes, railways, canals, cables; mines and wells while worked; openings | HYDE; Reba, Reitsma and Seto's historical cities; Itiner-e's Roman roads; ships' logbooks (CLIWOC, ICOADS); Wikidata's openings |
-| Commerce | trade routes and what moves on them; production; booms, busts, rushes, embargoes | curated routes; the HGIS de las Indias silver registry; RICardo's trade flows, 1787-1938; oil by country from 1932 (Ross and Mahdavi) and giant fields' discoveries (Cust and others) |
+| Commerce | trade routes and what moves on them; production; booms, busts, rushes, embargoes | curated routes; the HGIS de las Indias silver registry; RICardo's trade flows, 1787-1938; oil by country from 1932 (Ross and Mahdavi), Norwegian fields from 1971 (Norwegian Offshore Directorate) and giant fields' discoveries (Cust and others) |
 | Fashion and art | works, premieres, lives | Wikidata |
 | The instrument | atmospheric CO2, world population | ice cores and Mauna Loa (NOAA); Our World in Data's population series |
 | The room | world output | the Maddison Project |

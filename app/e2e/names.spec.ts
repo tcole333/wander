@@ -14,8 +14,8 @@ const RENDERER: Record<string, RegExp> = {
   swiftshader: /SwiftShader/,
   'gpu-chromium': /Metal/,
 };
-/** The look's fragment samplers with the names: the marks' 12 and the names' table. */
-const SAMPLERS_MAX = 13;
+/** The look's fragment samplers with the names: 14 with marks and ground, plus the names’ table. */
+const SAMPLERS_MAX = 15;
 const BLOOM_THRESHOLD = 1.05;
 /**
  * A letter's floor brightens the ground by at least `FLOOR` of its light somewhere near its middle,
@@ -29,8 +29,8 @@ let report: NamesProbe;
 const problems: string[] = [];
 
 test.beforeAll(async ({ browser }) => {
-  // About 5 s on Metal on the M5; longer on SwiftShader.
-  test.setTimeout(240_000);
+  // About 5 s on Metal on the M5 and 110 s on CI's SwiftShader, twice that on a slow runner.
+  test.setTimeout(600_000);
   const context = await browser.newContext();
   const page = await context.newPage();
   page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));

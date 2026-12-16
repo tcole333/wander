@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig } from 'vitest/config';
+import { articles } from './scripts/articles.ts';
 import { labReports } from './e2e/lab/reports.ts';
 import { DISK_INPUTS } from './scripts/diskInputs.ts';
 
@@ -7,7 +8,7 @@ const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
 export default defineConfig({
   // labReports: the dev server writes what lab pages post to build/lab/ (e2e/lab/reports.ts).
-  plugins: [labReports()],
+  plugins: [articles(), labReports()],
   resolve: {
     alias: { '@shared': fileURLToPath(new URL('../shared', import.meta.url)) },
   },
@@ -16,14 +17,19 @@ export default defineConfig({
   // At startup the dev server scans the app's pages, the dev pages and the test pages (e2e/*.html)
   // and bundles what they import: a cold server that met a new import mid-test would re-optimize
   // and reload that page, and every CI e2e shard starts a cold one.
-  optimizeDeps: { entries: ['*.html', 'e2e/*.html'] },
+  optimizeDeps: { entries: ['*.html', 'energy/index.html', 'e2e/*.html'] },
   build: {
-    // The app ships as one entry bundle with no lazy chunks (streaming design, section 2), so
-    // Vite's code-splitting hint does not apply; section 6 budgets the entry at 500 KB compressed.
+    // The globe runtime is shared by the lobby and the journal. Keep the journal's
+    // readings out of the initial lobby download.
     chunkSizeWarningLimit: 1500,
     // The credits page and Pages' 404 are plain HTML and CSS, sharing the app's hashed fonts.
     rolldownOptions: {
-      input: { main: 'index.html', credits: 'credits.html', notFound: '404.html' },
+      input: {
+        main: 'index.html',
+        energy: 'energy/index.html',
+        credits: 'credits.html',
+        notFound: '404.html',
+      },
     },
     // The bundled packages' licenses, which the credits page links to.
     license: { fileName: 'licenses.txt' },

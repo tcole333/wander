@@ -40,6 +40,7 @@ function threeProjects(cam: PerspectiveCamera, globe: Group, lon: number, lat: n
     x: ((ndc.x + 1) * WIDTH) / 2,
     y: ((1 - ndc.y) * HEIGHT) / 2,
     faces: toCamera.dot(local) > 0,
+    facing: toCamera.normalize().dot(local),
   };
 }
 
@@ -68,6 +69,7 @@ describe('eventViewOf', () => {
       expect(point, `${lon}, ${lat} faces the camera`).toBeDefined();
       expect(point!.x).toBeCloseTo(expected.x, 6);
       expect(point!.y).toBeCloseTo(expected.y, 6);
+      expect(point!.facing).toBeCloseTo(expected.facing, 6);
     }
     // The camera sees about a third of the globe: the lattice tests both sides.
     expect(near).toBeGreaterThan(15);

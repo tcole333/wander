@@ -1,0 +1,32 @@
+.fn-book .fn-record {
+  padding: clamp(6px, 2vh, 24px) 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+  .fn-art {
+    margin-bottom: 12px;
+  }
+  .fn-class {
+    margin: 14px auto;
+    padding: 8px 0;
+    border-block: 1px solid #82603888;
+    color: #742b24;
+    font: italic 20px/1.2 var(--reading);
+  }
+  .fn-class::first-letter {
+    text-transform: uppercase;
+  }
+  h1 {
+    text-wrap: balance;
+  }
+  .fn-date {
+    line-height: 1.65;
+  }
+  .fn-record-text {
+    text-align: left;
+  }
+  a {
+    display: inline-block;
+    margin-top: 12px;
+    text-underline-offset: 4px;
+  }
+}

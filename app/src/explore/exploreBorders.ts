@@ -48,8 +48,8 @@ export class ExploreBorders {
   }
 
   /** Every frame, once the camera is placed: the steps follow the clock at the view's width. */
-  update(frame: FrameContext, dtS: number): void {
-    const target = this.#on && !this.#leaving ? 1 : 0;
+  update(frame: FrameContext, dtS: number, hidden = false): void {
+    const target = this.#on && !this.#leaving && !hidden ? 1 : 0;
     const step = (1000 * dtS) / tunables.borderFade;
     this.#shown += Math.max(-step, Math.min(step, target - this.#shown));
     this.#steps.update({

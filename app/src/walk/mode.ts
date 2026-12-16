@@ -11,7 +11,7 @@ import type { Story } from '../story/story';
 import type { ViewState } from '../view/viewState';
 
 /** A plaque's choice. */
-export type Choice = { kind: 'story'; story: Story } | { kind: 'explore' };
+export type Choice = { kind: 'story'; story: Story } | { kind: 'explore'; opening?: string };
 
 export type Unsubscribe = () => void;
 
@@ -22,6 +22,10 @@ export type ModeAudio =
   | null;
 
 export interface Mode {
+  /** In Explore, visit a dated place from Layers with the free clock and camera. */
+  visit?: (view: ViewState, day: number, spanDays: number) => void;
+  /** The annual production chart moves the same needle as the ruler. */
+  seek?: (day: number) => void;
   /** Calls `cb` when the dive into the mode has landed. */
   landed(cb: () => void): Unsubscribe;
   /** How far right what the mode stands at the left shifts the lens, in CSS px, measured now. */

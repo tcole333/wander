@@ -29,7 +29,7 @@ const JPEG = readFileSync(
 const TIMEOUT = 90_000;
 const expect = playwrightExpect.configure({ timeout: TIMEOUT });
 /** The lobby's plaques' titles, in order. */
-const LOBBY_TITLES = ['Tambora', 'Magellan–Elcano', 'All of History'];
+const LOBBY_TITLES = ['Explore the globe', 'Tambora', 'Magellan–Elcano'];
 
 // Fewer pixels for SwiftShader; the scrollable column still reaches every plaque.
 test.use({ viewport: { width: 640, height: 400 } });
@@ -84,7 +84,7 @@ for (const entry of ['production', 'dev'] as const) {
       await page.keyboard.press('Shift');
     }
     await phase(page, 'idle');
-    // The fixture's release names its event index, so Explore's plaque stands last.
+    // The fixture's release names its event index, so Explore's plaque stands first.
     await expect(page.locator('.lobby-title')).toHaveText(LOBBY_TITLES);
     await expect(tambora).toBeVisible();
     await expect(magellan).toBeVisible();
@@ -156,3 +156,41 @@ for (const entry of ['production', 'dev'] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+test('Tambora: Snow in June and back to the eruption', { tag: '@gpu' }, async ({ page }) => {
+  test.setTimeout(2 * TIMEOUT);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${DEV_URL}/prototype.html?story=tambora&ui=0&data=${DATA_URL.fixture}`);
+  await phase(page, 'gone');
+  const title = page.locator('.wu-story .wu-title');
+  const dots = page.locator('.rc-dot');
+  const snow = page.getByRole('button', { name: /New England · June 1816.*Snow in June/ });
+  const back = page.getByRole('button', { name: /Sumbawa · 10 April 1815.*Back to Tambora/ });
+  await expect(title).toHaveText(stories.tambora!.beats[0]!.title);
+  await expect(snow).toBeHidden();
+
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(snow).toBeVisible();
+  await expect(title).toHaveText(stories.tambora!.beats[2]!.title);
+  await expect(dots.nth(6)).toHaveClass(/\bis-cued\b/);
+
+  const more = page.getByRole('button', { name: 'Read more' });
+  await expect(page.locator('.wu-figure')).toBeHidden();
+  await more.click();
+  await expect(page.locator('.wu-figure')).toBeVisible();
+  await expect(page.locator('.wu-text')).toContainText('The summit collapses');
+  await page.getByRole('button', { name: 'Read less' }).click();
+  await snow.press('Enter');
+  await expect(back).toBeVisible();
+  await expect(title).toHaveText(stories.tambora!.beats[6]!.title);
+  await expect(dots.nth(2)).toHaveClass(/\bis-cued\b/);
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(back).toBeFocused();
+
+  await back.click();
+  await expect(snow).toBeVisible();
+  await expect(title).toHaveText(stories.tambora!.beats[2]!.title);
+  await expect(page.locator('.rc-plate-top').first()).toHaveText('10 APRIL');
+});

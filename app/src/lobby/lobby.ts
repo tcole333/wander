@@ -3,6 +3,8 @@
 // director or Explore; the return uses the same flight path and easing as the walk, then releases
 // that mode and its UI at the landing.
 import type { Object3D, PerspectiveCamera } from 'three';
+import { previewOpening } from '../explore/openings';
+import type { FrameContext } from '../scene/frameContext';
 import type { MuseumScene } from '../contract';
 import type { LonLat, Story } from '../story/story';
 import type { WalkChrome } from '../story/ui/chrome';
@@ -30,7 +32,7 @@ export interface LobbyParts {
   museum: MuseumScene;
   control: ViewControl;
   chrome: WalkChrome;
-  /** Whether Explore's plaque stands after the stories'. */
+  /** Whether this release has Explore. */
   explore?: boolean;
   /**
    * The dev shell starts on a beat or in Explore; it still has a lobby to return to.
@@ -53,6 +55,7 @@ export interface Lobby {
   readonly returning: boolean;
   /** WANDER and Escape return even from a break-out or an unfinished dive. */
   back(): void;
+  place(frame: FrameContext): void;
   update(dtS: number, camera: PerspectiveCamera): void;
   /** The plaques' lens shift; null while the mode has the view. */
   lensShift(): number | null;
@@ -62,7 +65,22 @@ export interface Lobby {
 export function createLobby(parts: LobbyParts): Lobby {
   const { host, museum, control, chrome } = parts;
   const startsGone = parts.initial === 'story' || parts.initial === 'explore';
-  const rest = { ...control.goal, viewKm: control.maxKm };
+  let opening = parts.explore ? previewOpening() : undefined;
+  // Bring the orrery closer while leaving the rim and the controls clear on short screens.
+  const lobbyWidth = () => control.maxKm * (innerWidth / innerHeight >= 1.45 ? 0.88 : 1);
+  const restPose = () => ({
+    ...control.goal,
+    ...(opening && {
+      lon: wrap180(opening.at[0] + 21),
+      lat: opening.at[1] * 0.55,
+      heading: 0,
+      tilt: 0,
+    }),
+    viewKm: lobbyWidth(),
+  });
+  const rest = restPose();
+  let defaultWidth = rest.viewKm;
+  let refresh = parts.initial === 'explore';
   let home = { ...rest };
   let phase: LobbyPhase = startsGone ? 'gone' : 'waiting';
   let progress = startsGone ? 1 : 0;
@@ -80,7 +98,7 @@ export function createLobby(parts: LobbyParts): Lobby {
 
   const glows = new Glows(parts.places);
   museum.globeMount.add(glows.points);
-  const plaques = new Plaques(parts.stories, (choice) => choose(choice), parts.explore);
+  const plaques = new Plaques(parts.stories, (choice) => choose(choice), opening);
   host.append(plaques.element);
   let reach = plaques.reach();
   chrome.lobby(!startsGone);
@@ -131,6 +149,7 @@ export function createLobby(parts: LobbyParts): Lobby {
 
   const choose = (choice: Choice) => {
     if (phase !== 'opening' && phase !== 'idle') return;
+    refresh = choice.kind === 'explore';
     home = { ...control.current };
     skip();
     become('diving');
@@ -170,6 +189,14 @@ export function createLobby(parts: LobbyParts): Lobby {
     control.enabled = false;
     control.stop();
     parts.leave();
+    if (refresh && parts.explore) {
+      const next = previewOpening();
+      if (next !== opening) {
+        opening = next;
+        plaques.invite(next);
+        home = restPose();
+      }
+    }
     flight = new FreeFlight(control.current, {
       ...home,
       viewKm: Math.min(home.viewKm, control.maxKm),
@@ -197,10 +224,18 @@ export function createLobby(parts: LobbyParts): Lobby {
     },
     back,
 
+    place: (frame) => plaques.place(frame, reach),
     update(dtS, camera) {
       if (firstFrame) {
         firstFrame = false;
         if (startsGone) chrome.show();
+      }
+      if (phase === 'opening' || phase === 'idle') {
+        const width = lobbyWidth();
+        if (defaultWidth !== width && Math.abs(control.goal.viewKm - defaultWidth) < 1) {
+          control.go({ ...control.goal, viewKm: width }, true);
+        }
+        rest.viewKm = defaultWidth = width;
       }
       elapsed += dtS;
       if (rulerFrames > 0 && --rulerFrames === 0) host.classList.remove('lobby-ruler-down');
@@ -243,7 +278,10 @@ export function createLobby(parts: LobbyParts): Lobby {
           plaques.focus();
         }
       } else if (phase === 'idle') {
-        const still = performance.now() - lastInput >= TURN_IDLE_S * 1000 && control.settled;
+        const still =
+          !plaques.pointing &&
+          performance.now() - lastInput >= TURN_IDLE_S * 1000 &&
+          control.settled;
         turn = still ? Math.min(1, turn + dtS / TURN_EASE_S) : 0;
         if (turn > 0) {
           const goal = control.goal;

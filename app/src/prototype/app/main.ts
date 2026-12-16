@@ -14,6 +14,7 @@
 // crafted ruler driving world time from 10,000 BCE through 2000 CE and the border steps following
 // it, with the lobby, mark and sound knob for the way back; window.__worldTime serves
 // scripts/exploreClockShots.ts, and window.__borders scripts/bordersShots.ts and bordersVideos.ts.
+// ?data=global&ui=0&northSea opens the same three readers as Field Notes → Oil in the North Sea.
 // On any page, window.__bordersTiming (bordersTiming.ts) times the borders on the GPU.
 // A story's page shows Explore's plaque in its lobby wherever the release names its event index,
 // as the production page does. ?memory=1 installs window.__wanderMemory() (perf/memoryHook.ts),

@@ -15,7 +15,6 @@ import {
   Vector2,
   Vector3,
   Vector4,
-  type Texture,
   type WebGLRenderer,
 } from 'three';
 import { tunables } from '../config/tunables';
@@ -143,7 +142,7 @@ export interface SeaNameUniforms {
   lookSeaFrame: { value: Vector3[] };
   /** The name's box in the atlas: its center and half its width and height, texels. */
   lookSeaBox: { value: Vector4[] };
-  lookSeaAtlas: { value: Texture };
+  lookSeaAtlas: { value: DataTexture };
 }
 
 /** The em in atlas texels: sharp until a name starts to fade out, at a story's pixel ratio of 1.5. */
@@ -153,6 +152,8 @@ const EM_TEXELS = 56;
 const PAD = 16;
 /** The atlas's width in texels: the names' rows, and below them the marks' glyph shelf. */
 export const ATLAS_WIDTH = 2048;
+/** Two short event names, side by side below the fixed shelves, only in Explore. */
+export const EVENT_ROWS = 80;
 /** Line spacing, in ems. */
 const LEADING = 1.25;
 /** Space added between letters, in ems, by style. */
@@ -332,14 +333,22 @@ export class SeaNameLayer {
     const rows = this.#nameRows;
     const shelf = this.#nameShelf;
     if (rows.state !== 'lettered' || !shelf) return;
+    this.#writeRows(renderer, rows.data, shelf.top);
+    this.#nameRows = { state: 'written', glyphs: rows.glyphs };
+  }
+
+  /** The last rows of the same atlas hold Explore's changing lettering (eventNames.ts). */
+  writeEventNames(renderer: WebGLRenderer, data: Uint8Array): void {
+    const atlas = this.uniforms.lookSeaAtlas.value;
+    this.#writeRows(renderer, data, atlas.image.height - EVENT_ROWS);
+  }
+
+  #writeRows(renderer: WebGLRenderer, data: Uint8Array, top: number): void {
     const atlas = this.uniforms.lookSeaAtlas.value;
     renderer.initTexture(atlas);
-    const staging = new DataTexture(rows.data, shelf.shelf.width, shelf.shelf.height, RedFormat);
-    staging.flipY = false;
-    staging.unpackAlignment = 1;
-    renderer.copyTextureToTexture(staging, atlas, null, new Vector2(0, shelf.top), 0, 0);
+    const staging = new DataTexture(data, ATLAS_WIDTH, data.length / ATLAS_WIDTH, RedFormat);
+    renderer.copyTextureToTexture(staging, atlas, null, new Vector2(0, top), 0, 0);
     staging.image.data = null;
-    this.#nameRows = { state: 'written', glyphs: rows.glyphs };
   }
 
   /** The state names' glyphs while they wait to be written: their bytes, else none. */
@@ -444,7 +453,7 @@ export class SeaNameLayer {
     const namesHeight = canvas.height;
     const stateNames = this.#nameSet ? nameShelf(this.#nameSet, ATLAS_WIDTH) : null;
     const top = namesHeight + (glyphs?.height ?? 0);
-    const height = top + (stateNames?.height ?? 0);
+    const height = top + (stateNames?.height ?? 0) + (glyphs ? EVENT_ROWS : 0);
     if (stateNames) this.#nameShelf = { shelf: stateNames, top };
     const red = new Uint8Array(canvas.width * height);
     for (let i = 0; i < canvas.width * namesHeight; i++) red[i] = data[i * 4] ?? 0;

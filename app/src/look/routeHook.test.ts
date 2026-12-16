@@ -7,6 +7,7 @@ import {
   createRouteUniforms,
   disposeRouteTextures,
   ROUTE_COLUMNS,
+  ROUTE_HEADER,
   ROUTE_ROWS,
   setRouteData,
 } from './routeHook';
@@ -21,9 +22,8 @@ describe('the analytic route inlay index', () => {
     const route = magellan();
     const u = createRouteUniforms();
     setRouteData(u, [route]);
-    const cells = u.lookRouteCells?.value.image.data as Float32Array;
-    const indices = u.lookRouteIndices.value.image.data as Float32Array;
-    const segments = u.lookRouteSegments.value.image.data as Float32Array;
+    const data = u.lookRouteGeometry.value.image.data as Float32Array;
+    const failures: string[] = [];
     let row = 0;
     for (let i = 0; i < route.pts.length - 1; i++) {
       const a = route.pts[i]!;
@@ -31,8 +31,8 @@ describe('the analytic route inlay index', () => {
       const start = dirOf([a[0], a[1]]);
       const end = dirOf([b[0], b[1]]);
       if (start.distanceTo(end) < 1e-10) continue;
-      expect(segments[row * 16 + 12]).toBe(a[3]);
-      expect(segments[row * 16 + 13]).toBe(i);
+      const base = ROUTE_HEADER + row * 16;
+      if (data[base + 12] !== a[3] || data[base + 13] !== i) failures.push('arc ' + i);
       // Densified arcs are short: normalized chord samples stay inside the same padded cap.
       for (const f of [0, 0.5, 1]) {
         const at = start.clone().lerp(end, f).normalize();
@@ -41,39 +41,41 @@ describe('the analytic route inlay index', () => {
         const x = Math.floor((lon + 180) / 5) % ROUTE_COLUMNS;
         const y = Math.min(35, Math.floor((lat + 90) / 5));
         const cell = y * ROUTE_COLUMNS + x;
-        const offset = cells[cell * 2]!;
-        const count = cells[cell * 2 + 1]!;
-        expect(
-          Array.from(indices.slice(offset, offset + count)),
-          `segment ${i}, fraction ${f}`,
-        ).toContain(row);
+        const offset = data[cell * 2]!;
+        const count = data[cell * 2 + 1]!;
+        if (!data.subarray(offset, offset + count).includes(row))
+          failures.push(`segment ${i}, fraction ${f}`);
       }
       row += 1;
     }
+    expect({ checked: row > 0, failures }).toEqual({ checked: true, failures: [] });
     disposeRouteTextures(u);
   });
 
-  it('lists the same segments in every cell with the cells at the head of the index table', () => {
+  it('keeps every reference after the arcs, including when two routes share a cell', () => {
     const route = magellan();
-    const apart = createRouteUniforms();
-    const headed = createRouteUniforms({ cellsInIndices: true });
-    setRouteData(apart, [route]);
-    setRouteData(headed, [route]);
-    expect(headed.lookRouteCells).toBeUndefined();
-    const cells = apart.lookRouteCells?.value.image.data as Float32Array;
-    const indices = apart.lookRouteIndices.value.image.data as Float32Array;
-    const table = headed.lookRouteIndices.value.image.data as Float32Array;
-    const list = (from: Float32Array, offset: number, count: number) =>
-      Array.from(from.slice(offset, offset + count));
-    let listed = 0;
+    const u = createRouteUniforms();
+    setRouteData(u, [route, route]);
+    const data = u.lookRouteGeometry.value.image.data as Float32Array;
+    let cursor = data[0]!;
+    const arcs = (cursor - ROUTE_HEADER) / 16;
+    const failures: number[] = [];
+    const seen = new Set<number>();
     for (let cell = 0; cell < ROUTE_COLUMNS * ROUTE_ROWS; cell++) {
-      const [offset, count] = [cells[cell * 2]!, cells[cell * 2 + 1]!];
-      const [start, headedCount] = [table[cell * 2]!, table[cell * 2 + 1]!];
-      expect(list(table, start, headedCount), `cell ${cell}`).toEqual(list(indices, offset, count));
-      listed += count;
+      const count = data[cell * 2 + 1]!;
+      if (data[cell * 2] !== cursor || count % 2) failures.push(cell);
+      for (let i = 0; i < count; i++) {
+        const row = data[cursor++]!;
+        if (row < 0 || row >= arcs) failures.push(cell);
+        seen.add(row);
+      }
     }
-    expect(listed).toBeGreaterThan(0);
-    disposeRouteTextures(apart);
-    disposeRouteTextures(headed);
+    expect({ covered: arcs > 0 && seen.size === arcs, failures }).toEqual({
+      covered: true,
+      failures: [],
+    });
+    setRouteData(u, []);
+    expect(u.lookRouteGeometry.value.image.width).toBe(1);
+    disposeRouteTextures(u);
   });
 });

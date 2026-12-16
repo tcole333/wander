@@ -36,6 +36,7 @@ const RANGES: Record<string, [number, number, number?]> = {
   seaNames: [0, 1, 0.01],
   noise: [0, 2, 0.05],
   polish: [0, 1.5, 0.01],
+  lamplight: [0.15, 1, 0.05],
   coarseRelief: [0, 1, 0.01],
   debugView: [0, 4, 1],
   // The climate's palette: saturation in K.

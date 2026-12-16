@@ -24,7 +24,7 @@
 import { tunables, type Tier } from '../config/tunables';
 import type { EventClient } from '../events/client';
 import type { EventDescription } from '../events/describe';
-import type { MeanwhileEvent, MeanwhileQuery } from '../events/meanwhile';
+import type { MeanwhileEvent, MeanwhileQuery, RelatedEvent } from '../events/meanwhile';
 import {
   cellPxFor,
   fadeOpacity,
@@ -76,6 +76,7 @@ export interface LockedFocal {
 
 export interface ExploreEventsParts {
   client: EventSource;
+  curatedQids?: readonly number[];
   marks: EventMarks;
   /** The event the dive opens on, or none. */
   focal?: FocalEvent | null;
@@ -177,6 +178,7 @@ function arc(lon0: number, lat0: number, lon1: number, lat1: number): number {
 
 /** The query last asked: the now window, the view, its declutter cell and the focal event. */
 interface Asked {
+  invited?: number;
   window: DayWindow;
   view: EventView;
   cellPx: number;
@@ -188,6 +190,7 @@ const sameAsked = (a: Asked | null, b: Asked) =>
   a.window.start === b.window.start &&
   a.window.end === b.window.end &&
   a.focal === b.focal &&
+  a.invited === b.invited &&
   a.cellPx === b.cellPx &&
   a.view.width === b.view.width &&
   a.view.height === b.view.height &&
@@ -196,6 +199,7 @@ const sameAsked = (a: Asked | null, b: Asked) =>
 
 export class ExploreEvents {
   readonly #client: EventSource;
+  readonly #curatedQids?: readonly number[];
   readonly #marks: EventMarks;
   readonly #tier: Tier;
   #focal: FocalEvent | null;
@@ -220,13 +224,22 @@ export class ExploreEvents {
   #hovered: string | null = null;
   /** The worker's last Meanwhile answer. */
   #meanwhile: readonly MeanwhileEvent[] | null = null;
+  #related: readonly RelatedEvent[] = [];
   /** Whether the focal event's dates stand in the now window, and its mark's strength, eased. */
   #focalNow = true;
   #focalStrength = 1;
   readonly #reported = new Set<string>();
 
-  constructor({ client, marks, focal = null, arrive = 'fly', tier = 'full' }: ExploreEventsParts) {
+  constructor({
+    client,
+    marks,
+    curatedQids,
+    focal = null,
+    arrive = 'fly',
+    tier = 'full',
+  }: ExploreEventsParts) {
     this.#client = client;
+    this.#curatedQids = curatedQids;
     this.#marks = marks;
     this.#focal = focal;
     this.#tier = tier;
@@ -250,6 +263,7 @@ export class ExploreEvents {
   /** Makes an event focal, or none. */
   focus(focal: FocalEvent | null): void {
     if (this.#disposed) return;
+    if (this.#focal?.qid !== focal?.qid) this.#related = [];
     this.#focal = focal;
     this.#changed = true;
   }
@@ -309,13 +323,24 @@ export class ExploreEvents {
     return this.#meanwhile;
   }
 
+  /** The last rested picks for this pin. The same answer holds as the globe turns. */
+  get related(): readonly RelatedEvent[] {
+    return this.#related;
+  }
+
   /**
    * Every frame, once the frame is placed: asks for the events the view shows in the now window,
    * takes the worker's replies, drops the focal event once the window has left it, and sets the
    * marks, their fades at `nowMs`. While `hold` (a flight through time) it asks nothing and drops
    * nothing, and asks for where the flight lands once it has.
    */
-  update(frame: ViewFrame, time: WorldTime, nowMs: number, hold = false): void {
+  update(
+    frame: ViewFrame,
+    time: WorldTime,
+    nowMs: number,
+    hold = false,
+    invitation?: RelatedEvent,
+  ): void {
     if (this.#disposed) return;
     const dtS = this.#lastMs === null ? 0 : Math.min(STEP_MAX_S, (nowMs - this.#lastMs) / 1000);
     this.#lastMs = nowMs;
@@ -345,6 +370,8 @@ export class ExploreEvents {
         view: eventViewOf(frame),
         cellPx: cellPxFor(this.#marks.sizePx),
         focal: this.#focal?.qid ?? null,
+        invited:
+          this.#focalNow && invitation?.from === this.#focal?.qid ? invitation?.qid : undefined,
       };
       if (!sameAsked(this.#asked, asked)) {
         this.#asked = asked;
@@ -354,7 +381,9 @@ export class ExploreEvents {
           view: asked.view,
           cellPx: asked.cellPx,
           tier: this.#tier,
+          curatedQids: this.#curatedQids,
           focalQids: asked.focal === null ? [] : [asked.focal],
+          invitedQid: asked.invited,
         });
       }
     }
@@ -375,6 +404,10 @@ export class ExploreEvents {
   /** The event a mark stands for, or null for one the lock draws; undefined for no mark set. */
   event(id: string): EventMark | null | undefined {
     return this.#shown.get(id);
+  }
+
+  category(mark: EventMark): string {
+    return this.#classes[mark.cls] ?? '';
   }
 
   /** The marks as last set, for scripts. */
@@ -408,6 +441,7 @@ export class ExploreEvents {
     this.#resident = 0;
     this.#hovered = null;
     this.#meanwhile = null;
+    this.#related = [];
   }
 
   /** The index the worker holds for Explore, in its own heap. */
@@ -439,7 +473,11 @@ export class ExploreEvents {
         return;
       }
       case 'meanwhile':
-        if (!this.#dead) this.#meanwhile = reply.events;
+        if (!this.#dead) {
+          this.#meanwhile = reply.events;
+          // An older selection's answer can still be in flight when a new pin takes over.
+          this.#related = (reply.related ?? []).filter((event) => event.from === this.#focal?.qid);
+        }
         return;
       case 'error':
         this.#report(reply.key ?? reply.request ?? 'worker', reply.message);
@@ -447,6 +485,7 @@ export class ExploreEvents {
         // than stand for another time as the clock moves on.
         if (reply.key === undefined && reply.request === undefined) {
           this.#dead = true;
+          this.#related = [];
           this.#result = null;
           this.#changed = true;
         }
@@ -491,6 +530,7 @@ export class ExploreEvents {
         pace: symbol.pace,
         opacity,
         focal: isFocal,
+        secondary: mark.secondary,
         hover: id === this.#hovered,
         hollow,
         soft: isSoft(mark),

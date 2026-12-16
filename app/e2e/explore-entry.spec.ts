@@ -88,7 +88,7 @@ test('shows no Explore plaque where the release names no event index', async ({ 
   expect(errors).toEqual([]);
 });
 
-test('shows Explore’s plaque last, dives in, labels its marks, scrubs and returns by WANDER and Escape', async ({
+test('shows Explore’s plaque first, dives in, labels its marks, scrubs and returns by WANDER and Escape', async ({
   page,
 }) => {
   test.setTimeout(600_000);
@@ -98,8 +98,8 @@ test('shows Explore’s plaque last, dives in, labels its marks, scrubs and retu
 
   const plaque = page.locator('.lobby-plaque[data-choice="explore"]');
   await expect(page.locator('.lobby-plaque')).toHaveCount(3);
-  await expect(page.locator('.lobby-plaque').last()).toHaveAttribute('data-choice', 'explore');
-  await expect(plaque.locator('.lobby-title')).toHaveText('All of History');
+  await expect(page.locator('.lobby-plaque').first()).toHaveAttribute('data-choice', 'explore');
+  await expect(plaque.locator('.lobby-title')).toHaveText('Explore the globe');
   const mark = page.getByRole('button', { name: 'Wander — return to lobby' });
   const clock = page.getByRole('slider', { name: 'World date' });
 
@@ -195,6 +195,8 @@ test('shows Explore’s plaque last, dives in, labels its marks, scrubs and retu
   // answered, which settled() waits for.
   await settled(page);
   const entries = page.locator('.wu-meanwhile .wu-mw-entry');
+  await expect(entries.first()).toBeHidden();
+  await page.locator('.wu-mw-head').click();
   await expect(entries.first()).toBeVisible();
   const name = await entries.first().locator('.wu-mw-label').textContent();
   await entries.first().click();

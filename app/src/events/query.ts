@@ -16,6 +16,10 @@ export interface EventQuery {
   cellPx: number;
   /** Resident story events: exempt from time, nesting, cell and count budgets. Still horizon-culled. */
   focalQids?: number[];
+  /** First choice within the ordinary budget when it can stand apart from the pin. */
+  invitedQid?: number;
+  /** At world scale one ordinary place can go first to a hand-picked subject. */
+  curatedQids?: readonly number[];
 }
 export interface Fade {
   phase: 'in' | 'steady' | 'out';
@@ -41,6 +45,8 @@ export interface EventMark {
   unc: number;
   parent: number;
   focal: boolean;
+  /** Beyond the first few subjects of this view, revealed as the visitor comes closer. */
+  secondary?: boolean;
   /** Context belongs to an expanded parent (outline and label, no point marker). */
   context: boolean;
   extent?: Extent;
@@ -54,11 +60,13 @@ export interface EventResult {
   missingFocal: number[];
 }
 interface Candidate extends Ref {
+  invited?: boolean;
   row: number;
   score: number;
   x: number;
   y: number;
   focal: boolean;
+  facing: number;
 }
 
 /** Presentation time, independent of historical time. The UI may interpolate between queries. */
@@ -113,15 +121,71 @@ export function cellPxFor(markPx: number): number {
   return tunables.declutterCellMarks * markPx;
 }
 
+function markerLimit({ view, tier }: EventQuery): number {
+  const world = tunables.eventWorld;
+  const altitude = Math.hypot(...view.camera) - 1;
+  if (altitude <= 0) return tunables.eventMarkers[tier];
+  const scale = Math.max(1, Math.sqrt(world.altitude / altitude));
+  return Math.min(tunables.eventMarkers[tier], Math.round(world.markers * scale));
+}
+
+// The index scores a campaign, a battle and their war independently. Give them one
+// turn together when choosing the first few subjects of a view.
+const warfare = new Set(['war', 'military campaign', 'invasion', 'conquest', 'battle', 'siege']);
+
+/** From score order, prefer a few different subjects well apart on the globe. Keep
+ * those same choices as the view opens up room for more. A sparse era can still
+ * show neighbours and repeated subjects, in score order, in the remaining slots. */
+function representatives(
+  candidates: Candidate[],
+  focal: Candidate[],
+  classes: readonly string[],
+  cellPx: number,
+  curatedQids?: readonly number[],
+) {
+  const subject = (c: Candidate) => {
+    const id = c.page.cls[c.i]!;
+    const cls = classes[id];
+    return cls && warfare.has(cls) ? 'war' : id;
+  };
+  const anchors = [...focal];
+  const seen = new Set(anchors.map(subject));
+  const first = new Set<Candidate>();
+  // A single editorial choice, in score order, with the same subject and spacing
+  // rules as the other leads. The rest of the field competes on its own merits.
+  const curated = curatedQids?.length ? new Set(curatedQids) : null;
+  for (const pass of ['editorial', 'distinct', 'repeat']) {
+    if (pass === 'editorial' && !curated) continue;
+    for (const c of candidates) {
+      if (first.size === tunables.eventWorld.markers) return first;
+      if (pass === 'editorial' && !curated?.has(c.page.qid[c.i]!)) continue;
+      // At the limb a mark fades away (marks.ts, limbFade). Keep it as a
+      // fallback, after the subjects that face the visitor fully.
+      if (c.focal || c.facing < 0.35 || (pass !== 'repeat' && seen.has(subject(c)))) continue;
+      if (anchors.some((a) => (a.x - c.x) ** 2 + (a.y - c.y) ** 2 < cellPx ** 2)) continue;
+      first.add(c);
+      anchors.push(c);
+      seen.add(subject(c));
+      if (pass === 'editorial') break;
+    }
+  }
+  return first;
+}
+
 /**
  * Greedy score budget over cells `cellPx` square. A 20-point incumbent margin applies both
- * globally and inside cells.
+ * between candidates for the same subject and inside cells.
  */
 function budget(
   candidates: Candidate[],
   limit: number,
   incumbent: Set<number>,
   cellPx: number,
+  marks?: {
+    classes: readonly string[];
+    visibleParents: (c: Candidate) => number[];
+    curatedQids?: readonly number[];
+  },
 ): Candidate[] {
   candidates.sort(
     (a, b) =>
@@ -131,22 +195,38 @@ function budget(
       Number(incumbent.has(a.row)) - Number(incumbent.has(b.row)) ||
       a.row - b.row,
   );
+  const focal = candidates.filter((c) => c.focal);
+  // Each visible hollow parent takes one place, even if several children share it.
+  // A focal's context is guaranteed before considering any ordinary marks.
+  const parents = new Set(marks && focal.flatMap(marks.visibleParents));
+  let room = limit - parents.size;
+  if (marks && candidates.length - focal.length > room) {
+    const first = representatives(candidates, focal, marks.classes, cellPx, marks.curatedQids);
+    candidates = [...first, ...candidates.filter((c) => !first.has(c))];
+  }
+  // A clue earns one ordinary place, never an extra mark. Its name and seal
+  // should survive the same collision, regardless of earlier incumbents.
+  const invited = candidates.findIndex((c) => c.invited);
+  if (invited > 0) candidates.unshift(...candidates.splice(invited, 1));
   const cells = new Map<string, number>();
   const chosen: Candidate[] = [];
-  let ordinary = 0;
-  let remainingFocal = candidates.reduce((n, c) => n + Number(c.focal), 0);
+  let remainingFocal = focal.length;
   for (const c of candidates) {
-    if (ordinary >= limit && remainingFocal === 0) break;
-    if (!c.focal && ordinary >= limit) continue;
-    const cell = `${Math.floor(c.x / cellPx)},${Math.floor(c.y / cellPx)}`;
-    const count = cells.get(cell) ?? 0;
-    if (!c.focal && (ordinary >= limit || count >= tunables.declutterPerCell)) continue;
-    chosen.push(c);
+    if (room <= 0 && remainingFocal === 0) break;
     if (c.focal) remainingFocal--;
-    if (!c.focal) {
-      ordinary++;
+    else {
+      if (room <= 0) continue;
+      const cell = `${Math.floor(c.x / cellPx)},${Math.floor(c.y / cellPx)}`;
+      const count = cells.get(cell) ?? 0;
+      if (count >= tunables.declutterPerCell) continue;
+      const extra = marks?.visibleParents(c).filter((row) => !parents.has(row)) ?? [];
+      // Always admit the first family, even with more ancestors than places.
+      if (extra.length >= room && room < limit) continue;
+      for (const row of extra) parents.add(row);
+      room -= 1 + extra.length;
       cells.set(cell, count + 1);
     }
+    chosen.push(c);
   }
   return chosen;
 }
@@ -189,6 +269,7 @@ export class EventQueryEngine {
           x: point.x,
           y: point.y,
           focal: isFocal,
+          facing: point.facing,
         });
     });
     // A parent only gives way when a descendant in this window is available in view. Sparse
@@ -247,15 +328,32 @@ export class EventQueryEngine {
       blocking.set(row, blocks);
       return blocks;
     };
+    const hollow = new Set(visible.filter(isExpanded).map((c) => c.row));
     const eligible = visible.filter(
-      (c) => c.focal || (!isExpanded(c) && ancestors(c).every((p) => !blocksChild(p))),
+      (c) => c.focal || (!hollow.has(c.row) && ancestors(c).every((p) => !blocksChild(p))),
     );
-    const chosen = budget(
-      eligible,
-      tunables.eventMarkers[query.tier],
-      this.#markers.incumbents(),
-      query.cellPx,
-    );
+    const limit = markerLimit(query);
+    if (query.invitedQid !== undefined && limit > tunables.eventWorld.markers) {
+      const target = eligible.find((c) => c.page.qid[c.i] === query.invitedQid);
+      const pin = eligible.find((c) => c.focal);
+      // Until the anchors can be distinguished the invitation belongs on the
+      // plate or ruler. Leave the broad view's few places for other subjects.
+      if (
+        target &&
+        pin &&
+        target.facing >= 0.35 &&
+        Math.hypot(target.x - pin.x, target.y - pin.y) >= query.cellPx / tunables.declutterCellMarks
+      )
+        target.invited = true;
+    }
+    const chosen = budget(eligible, limit, this.#markers.incumbents(), query.cellPx, {
+      classes: this.index.classes,
+      curatedQids: limit === tunables.eventWorld.markers ? query.curatedQids : undefined,
+      visibleParents: (c) =>
+        ancestors(c)
+          .map((p) => p.page.row[p.i]!)
+          .filter((row) => hollow.has(row)),
+    });
     const context = new Map<number, Candidate>();
     for (const c of chosen)
       for (const parent of ancestors(c)) {
@@ -275,6 +373,7 @@ export class EventQueryEngine {
           x: p?.x ?? -Infinity,
           y: p?.y ?? -Infinity,
           focal: false,
+          facing: p?.facing ?? 0,
         });
       }
     const mark = (c: Candidate, isContext = false): EventMark => {
@@ -316,9 +415,16 @@ export class EventQueryEngine {
       this.#labels.incumbents(),
       query.cellPx,
     ).map((c) => ({ ...mark(c, context.has(c.row)), text: labelAt(c.page, c.i) }));
+    // Preserve the budget's order, including its preference for different subjects, before
+    // the fade pass puts previously drawn seals first. The pin has its own light.
+    let leads = tunables.eventWorld.markers;
     const result: EventResult = {
       markers: this.#markers.update(
-        chosen.map((c) => mark(c)),
+        chosen.map((c) => {
+          const m = mark(c);
+          if (!c.focal && --leads < 0) m.secondary = true;
+          return m;
+        }),
         now,
       ),
       labels: this.#labels.update(labels, now),

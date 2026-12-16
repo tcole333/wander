@@ -1,0 +1,25 @@
+family,opportunity,base shape,extra low,extra high,variant or limit
+Eruption,Explore and Tambora,plume over a vent,0,0,Keep symbolic and use the story effect for a sourced sequence
+Expedition,Explore,bearing rose,0,0,Use a neutral bearing emblem with no claim about an instrument carried
+Written agreement or declaration,Explore,folded document,0,1,Add wax only where the document tradition supports it
+Town gate,Selected site,arch in a wall,1,2,Change profile and materials by documented local design
+Lighthouse,Opening,tower and lantern,1,2,Match the structure and optical apparatus installed that year
+Sailing ship,Magellan and trade,hull and rig,1,2,Rig and hull must match the vessel and route
+Outrigger canoe,Magellan and local voyages,hull and float,1,2,Retain the CHamoru sakman for a fitted context and rebuild for another tradition
+Wagon,Tambora and Gold Rush,covered bed and wheels,1,1,Match the cart and draft team to the journey
+Caravan,Trade,pack animals and loads,1,2,Change animals tack dress and loads to the documented region
+Railway engine,Connections,linked drivers and boiler,1,2,Steam diesel and electric require distinct silhouettes and local service dates
+Oil tanker,Oil and trade,long deck and bridge,1,1,Separate documented deck arrangements by vessel
+Land oil production,Oil,beam and frame,0,0,Use a pumpjack only where beam pumping is documented
+Offshore installation,Oil,deck and supports,1,1,Distinguish platform structures where a dated installation is known
+Refinery,Oil,columns and tanks,0,1,Use process and period evidence for the selected works
+Shaft mine,Resources,hoist and headframe,1,1,Date steel and timber structures separately
+Alluvial mining,Gold Rush,pan,0,0,Keep symbolic unless a specific tool and site are supported
+Waterwheel,Infrastructure,rim and buckets,1,1,Use the documented power source and wheel form
+Printing,Technology,screw press,1,2,Block printing and powered presses need their own forms
+Bridge,Connections,deck and supports,0,1,Use a documented span type or retain the mapped line
+Canal lock,Connections,chamber and gates,0,1,Use dated gate and chamber geometry
+Cable landing,Connections,coil and landing,0,0,Reserve as a symbol for documented cable landings
+Spice cargo,Magellan and trade,clove cluster,0,0,Use only for sourced goods at the relevant place and date
+Cotton cargo,Trade,bale,0,1,Keep symbolic or date the packaging
+Metal cargo,Trade,ingot,0,0,Use only where ingots moved and vary the material when sourced

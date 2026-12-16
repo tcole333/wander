@@ -2,22 +2,20 @@
 // lobby (lobby/lobby.ts), from the data host the bundled release names (generated/release.json,
 // which npm run publish-data writes). The room (page/room.ts) is the poster until the lobby's
 // opening starts, and crossfades into it, its mark gliding onto the lobby's. Data that does not
-// arrive brings a plate with a Reload control; a browser that cannot draw the globe (no WebGL 2
-// context, a shader that does not link) brings both stories' titles and blurbs instead, never a
-// reload loop. A failure after choosing shows that story's card, or Explore's, whose plaque stands
-// last in the lobby wherever the release names its event index (walk/boot.ts). A lost context
-// reloads once; a second loss within a few minutes brings the card (page/contextLoss.ts).
+// arrive brings a plate with a Reload control. A browser that cannot draw the globe opens the
+// illustrated stories. Other failures after choosing show that story's card, or Explore's. A lost
+// context reloads once, then brings the card if it is lost again soon (page/contextLoss.ts).
 //
 // On a page served from this machine, ?data=<origin>|fixture|region|global reads a local data
 // server's release instead (page/dataOrigin.ts), for the smoke test and local checks; ?memory=1
 // and ?hooks=1 serve the memory account and the view hook to scripts.
 import './page/room.css';
-import { DataError, fetchData } from './data/surfaceLayer';
-import type { Release } from './data/release';
-import bundled from './generated/release.json';
+import { DataError } from './data/surfaceLayer';
+import { readRelease } from './page/readRelease';
 import { afterContextLoss } from './page/contextLoss';
-import { dataOverride, memoryRequested, viewHookRequested } from './page/dataOrigin';
+import { memoryRequested, viewHookRequested } from './page/dataOrigin';
 import { dataPlate, explorePlate, lobbyPlate, Room, storyPlate, type Unable } from './page/room';
+import { articlePath } from './story/articlePath';
 import { stories } from './story/catalog';
 import { bootWalk, DrawError } from './walk/boot';
 import type { Choice } from './walk/mode';
@@ -36,10 +34,13 @@ async function main(): Promise<void> {
             stories.map(({ story }) => story),
             why,
           );
-  const failurePlate = (error: unknown) =>
-    error instanceof DataError
-      ? dataPlate()
-      : card(error instanceof DrawError ? 'cannot-draw' : 'stopped');
+  const fail = (error: unknown) => {
+    if (error instanceof DrawError) {
+      location.replace(articlePath(chosen?.kind === 'story' ? chosen.story.id : undefined));
+    } else {
+      room.fail(error instanceof DataError ? dataPlate() : card('stopped'));
+    }
+  };
 
   // Watched from before the boot, whose warm-up can lose the context too. The event does not
   // bubble, but it passes through the window on its way to the canvas.
@@ -74,7 +75,7 @@ async function main(): Promise<void> {
         console.error(error);
         chosen = choice;
         dispose();
-        room.fail(failurePlate(error));
+        fail(error);
       },
     });
     const removeHooks: (() => void)[] = [];
@@ -95,7 +96,7 @@ async function main(): Promise<void> {
   } catch (error) {
     console.error(error);
     // A loss mid-boot fails it too; the loss has its own answer.
-    if (!lost) room.fail(failurePlate(error));
+    if (!lost) fail(error);
     return;
   }
   if (lost) {
@@ -106,14 +107,6 @@ async function main(): Promise<void> {
   // frame loop draws before this callback's frame ends, so the next one follows a live frame.
   await opened;
   requestAnimationFrame(() => requestAnimationFrame(() => void room.open(mark)));
-}
-
-/** The bundled release, or on this machine the release of the data server ?data= names. */
-async function readRelease(): Promise<Release> {
-  const origin = dataOverride(location);
-  if (origin === null) return bundled;
-  const bytes = await fetchData(`${origin}/release.json`);
-  return JSON.parse(new TextDecoder().decode(bytes)) as Release;
 }
 
 void main();

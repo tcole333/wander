@@ -1,7 +1,7 @@
 // Explore's marks as the look draws them (e2e/marks.html, marksProbe.ts), on the fixture: each
 // mark placed in view changes its pixels and none past the limb changes any; the atlas letters its
-// sea names as it does without the glyph shelf; the look's program reads no more samplers than it
-// does without marks; under the lamp's own reflection, at world view and at 3,000 km, no mark but
+// sea names as it does without the glyph shelf; the surface program fits in 16 texture units;
+// under the lamp's own reflection, at world view and at 3,000 km, no mark but
 // the focal one reaches the bloom's threshold, which the focal one's ember passes; and tilted over
 // Tambora a seal lies flat at its anchor's height, as its tile holds it, and one behind the summit
 // is hidden. The sea names' boxes are checked here rather than in Vitest, whose Node environment
@@ -16,14 +16,8 @@ const RENDERER: Record<string, RegExp> = {
   'gpu-chromium': /Metal/,
 };
 const BLOOM_THRESHOLD = 1.05;
-/**
- * The look's fragment samplers with marks, as many as without them under three 0.186: the surface
- * pools, the sea-name atlas, climate, borders, three for routes (their cells heading the index
- * table), the marks' table, the environment, three's DFG table and the lamp's shadow, and the
- * state names' table where the release names them (e2e/names.spec.ts), of the 16 WebGL 2
- * guarantees.
- */
-const SAMPLERS_MAX = 13;
+// One of the 16 units is reserved for the vertex stage's edge table.
+const SAMPLERS_MAX = 15;
 
 let report: MarksProbe;
 const problems: string[] = [];
@@ -60,13 +54,33 @@ test('draws nothing past the limb', () => {
   expect(report.pastLimb).toEqual({ placed: 0, change: 0 });
 });
 
-test('letters the sea names as the atlas without marks does, the glyphs on a shelf below', () => {
-  expect(report.seaNames).toEqual({ boxesSame: true, namesSame: true, shelfRows: 96 });
+test('keeps the same sea names above separate glyph and event name rows', () => {
+  expect(report.seaNames).toEqual({
+    boxesSame: true,
+    namesSame: true,
+    shelfRows: 96,
+    eventRows: 80,
+  });
 });
 
-test('reads the marks’ table within the samplers the look reads without marks', () => {
-  expect(report.samplers.names).toContain('lookMarkTable');
+test('fits the marks, ground and routes into the surface program’s texture budget', () => {
+  expect(report.samplers.names).toEqual(
+    expect.arrayContaining([
+      'lookMarkTable',
+      'groundPool',
+      'groundIndex',
+      'inhabitedField',
+      'lookRouteGeometry',
+      'lookRouteState',
+    ]),
+  );
+  expect(report.samplers.units).toBeLessThanOrEqual(16);
   expect(report.samplers.count).toBeLessThanOrEqual(SAMPLERS_MAX);
+});
+
+test('softens bright reflections and keeps light on shaded ground', () => {
+  expect(report.dimmer.glareReduction).toBeGreaterThan(0.1);
+  expect(report.dimmer.shadowLift).toBeGreaterThan(0.005);
 });
 
 test('keeps every mark but the focal one under the bloom, at the lamp’s reflection', () => {

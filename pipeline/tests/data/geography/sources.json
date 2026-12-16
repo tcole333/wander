@@ -1,0 +1,38 @@
+[
+  {
+    "source": "resolve-ecoregions-2017",
+    "file": "sources/resolve-ecoregions-2017/Ecoregions2017.zip",
+    "sha256": "be36d6209e443038d02e309f0447c6e7f2a62f5fe60c605ffe90d064952f2a60",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Ecoregions2017 (c) RESOLVE; Dinerstein et al. (2017), DOI 10.1093/biosci/bix014.",
+    "landing_page": "https://ecoregions.world/"
+  },
+  {
+    "source": "usgs-world-petroleum-provinces-2000",
+    "file": "sources/usgs-world-petroleum-provinces-2000/WEP_PRVG.SHP",
+    "sha256": "15d779ee238e599d531c956f5d9d96ba5a473a7a8129f33cb20a6a9899cb1298",
+    "license": "Public domain (US government work)",
+    "license_url": "https://www.usgs.gov/information-policies-and-instructions/acknowledging-or-crediting-usgs",
+    "attribution": "U.S. Geological Survey, Geologic Provinces of the World, World Petroleum Assessment 2000, DOI 10.5066/P9RMSU2R.",
+    "landing_page": "https://www.sciencebase.gov/catalog/item/60ad2fd7d34e4043c850edb3"
+  },
+  {
+    "source": "gmba-major-ranges",
+    "file": "legacy-derived/world-major-ranges-v1.json",
+    "sha256": "38df6e10119daeb60e1fe10fb8aabeb74b942f3c66f76c991d486347f88f3cea",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "GMBA Mountain Inventory v2.0, Global Mountain Biodiversity Assessment and EarthEnv, DOI 10.48601/earthenv-t9k2-1407. Selected footprints and relief-derived spines adapted using NOAA ETOPO 2022.",
+    "landing_page": "https://doi.org/10.48601/earthenv-t9k2-1407"
+  },
+  {
+    "source": "usgs-critical-minerals-2017",
+    "file": "sources/usgs-critical-minerals-2017/PP1802_Global_CriticalMinerals_gdb.zip",
+    "sha256": "5eb3155e7724e1740af0194a71fd6b49f7c9ed5ca1c9e3636e4224012f8e162e",
+    "license": "Public domain (US government work)",
+    "license_url": "https://www.usa.gov/publicdomain/label/1.0/",
+    "attribution": "U.S. Geological Survey, Global Distribution of Selected Mines, Deposits, and Districts of Critical Minerals (2017), DOI 10.5066/F7GH9GQR.",
+    "landing_page": "https://www.sciencebase.gov/catalog/item/594d3c8ee4b062508e39b332"
+  }
+]

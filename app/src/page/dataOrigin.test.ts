@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dataOverride, memoryRequested, viewHookRequested } from './dataOrigin';
+import { dataOverride, memoryRequested, viewHookRequested, withLocalData } from './dataOrigin';
 
 describe('memoryRequested', () => {
   it('requires an explicit opt-in on an exact loopback hostname', () => {
@@ -40,4 +40,16 @@ describe('dataOverride', () => {
     );
     expect(dataOverride({ hostname: '[::1]', search: '' })).toBeNull();
   });
+});
+
+it('keeps the local data server when entering or leaving the journal only on loopback', () => {
+  const local = { hostname: 'localhost', search: '?data=global&hooks=1&at=suez' };
+  const link = withLocalData('/energy/', local);
+  expect(link).toBe('/energy/?data=http%3A%2F%2F127.0.0.1%3A8793');
+  expect(withLocalData('/', { hostname: 'localhost', search: link.slice(link.indexOf('?')) })).toBe(
+    '/?data=http%3A%2F%2F127.0.0.1%3A8793',
+  );
+  expect(withLocalData('/energy/', { ...local, hostname: 'wander.traviscole.xyz' })).toBe(
+    '/energy/',
+  );
 });

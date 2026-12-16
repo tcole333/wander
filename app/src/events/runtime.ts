@@ -2,7 +2,13 @@
 import type { EventsRelease } from '../data/release';
 import type { Tier } from '../config/tunables';
 import { describe, type EventDescription } from './describe';
-import { meanwhileEvents, type MeanwhileEvent, type MeanwhileQuery } from './meanwhile';
+import {
+  meanwhileEvents,
+  relatedEvents,
+  type MeanwhileEvent,
+  type MeanwhileQuery,
+  type RelatedEvent,
+} from './meanwhile';
 import { decodePage } from './page';
 import { EventQueryEngine, type EventQuery, type EventResult } from './query';
 import { EventIndex, type PagePlan } from './residency';
@@ -16,7 +22,7 @@ export type EventRequest =
 export type EventReply =
   | { type: 'state'; plan: PagePlan; classes: string[]; loaded?: string }
   | { type: 'result'; generation: number; result: EventResult; plan: PagePlan }
-  | { type: 'meanwhile'; generation: number; events: MeanwhileEvent[] }
+  | { type: 'meanwhile'; generation: number; events: MeanwhileEvent[]; related?: RelatedEvent[] }
   /** Rows no resident page holds come back as missing, not as an error. */
   | { type: 'described'; events: EventDescription[]; missing: number[] }
   /**
@@ -69,7 +75,13 @@ export class EventRuntime {
       }
       if (request.type === 'meanwhile') {
         const events = meanwhileEvents(index, request);
-        return { type: 'meanwhile', generation: request.generation, events };
+        const { generation, focalQids } = request;
+        return {
+          type: 'meanwhile',
+          generation,
+          events,
+          ...(focalQids.length === 1 ? { related: relatedEvents(index, focalQids[0]!) } : {}),
+        };
       }
       const result = this.#engine.query(request.query, request.now);
       this.#window = request.query;

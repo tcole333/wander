@@ -14,11 +14,12 @@
 // this machine: `npm run data -- --profile fixture` serves it and its release. Plain Node:
 //
 //   npm run publish-data -- [--profile global|region] [--dry-run]
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 import type {
   BorderStepsRelease,
   EventsRelease,
@@ -71,6 +72,41 @@ export interface Section {
  */
 export function releaseSections(release: Release, root: string): Section[] {
   const sections = [surfaceSection(release.surface, root)];
+  for (const [name, layer] of Object.entries(release.thematic ?? {})) {
+    const prefix = `ov/${name}/${layer.ver}/`;
+    const keys = [prefix + 'index.bin', prefix + 'meta.json'];
+    const index = gunzipSync(readFileSync(join(root, keys[0]!)));
+    const count = 2 * (4 ** (layer.maxLevel + 1) - 1);
+    if (
+      index.length !== 8 + count * 2 ||
+      index.toString('ascii', 0, 4) !== 'WOI1' ||
+      index[4] !== 1 ||
+      index[5] !== layer.maxLevel
+    )
+      throw new PublishError(`invalid ${keys[0]}`);
+    let node = 0;
+    for (let level = 0; level <= layer.maxLevel; level++) {
+      const side = 2 ** level;
+      for (let face = 0; face < 6; face++)
+        for (let y = 0; y < side; y++)
+          for (let x = 0; x < side; x++) {
+            if (index.readUInt16LE(8 + 2 * node++) === 65534)
+              keys.push(`${prefix}${level}/${face}/${x}/${y}.wot`);
+          }
+    }
+    sections.push({ prefix, objects: keys.map((key) => localObject(root, key)) });
+  }
+  if (release.minerals)
+    sections.push({ prefix: 'pt/', objects: [localObject(root, release.minerals)] });
+  if (release.settlement) {
+    const { keys, cities } = release.settlement;
+    sections.push({
+      prefix: 'fd/settlement/',
+      objects: [...new Set([...keys, cities])].map((key) => localObject(root, key)),
+    });
+  }
+  if (release.oil)
+    sections.push({ prefix: 'fd/oil/', objects: [localObject(root, release.oil.key)] });
   if (release.modera) sections.push(moderaSection(release.modera, root));
   if (release.borderSteps) {
     sections.push(...borderStepsSections(release.borderSteps, root));

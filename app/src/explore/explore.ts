@@ -25,12 +25,18 @@
 // runs.
 import '../story/ui/tokens.css';
 import '../story/ui/walkUi.css';
+import type { WebGLRenderer } from 'three';
+import type { OilPanel } from '../ground/oilPanel';
+import { byId, byQid, type Note } from '../notebook/catalog';
+import { FieldNotebook, type Reading } from '../notebook/notebook';
 import type { WalkAudio } from '../audio/walkAudio';
 import type { ClockBorders } from '../borders/clockBorders';
 import type { ClimateSource } from '../climate/years';
 import { tunables } from '../config/tunables';
 import type { SurfaceLook } from '../contract';
-import type { EventsRelease } from '../data/release';
+import type { EventsRelease, OilRelease } from '../data/release';
+import { ShelfStudy } from './shelfStudy';
+import { HISTORICAL } from '../story/dates';
 import { EventClient } from '../events/client';
 import type { MeanwhileEvent } from '../events/meanwhile';
 import type { EventMark } from '../events/query';
@@ -40,16 +46,17 @@ import type { LonLat } from '../story/story';
 import { el } from '../story/ui/dom';
 import type { Span } from '../story/ui/format';
 import { ARRIVE_KM } from '../story/ui/meanwhile';
-import { ExploreTime, HISTORY } from '../time/exploreTime';
+import { ExploreTime, HISTORY, tapeWindow } from '../time/exploreTime';
 import { YEAR_DAYS } from '../time/overviewScale';
 import { worldClock, type WorldClock, type WorldTime } from '../time/worldClock';
 import { FreeFlight } from '../view/freeFlight';
 import type { ViewControl } from '../view/viewControl';
-import type { ViewState } from '../view/viewState';
+import { viewGap, type ViewState } from '../view/viewState';
 import type { Mode } from '../walk/mode';
 import { ExploreBorders } from './exploreBorders';
+import type { Trail } from './eventClue';
 import { ExploreClimate } from './exploreClimate';
-import { ExploreEvents, focalOf, markIdOf, qidNumber } from './exploreEvents';
+import { ExploreEvents, focalOf, inWindow, markIdOf, qidNumber } from './exploreEvents';
 import { ExploreLabels } from './labels';
 import { ExploreMeanwhile } from './exploreMeanwhile';
 import { openingForDive, openings, type Opening } from './openings';
@@ -108,6 +115,8 @@ export interface ExploreEventsHook {
 
 /** Explore's labels, for scripts. */
 export interface ExploreLabelsHook {
+  /** Number of inscriptions placed on the surface in the last draw. */
+  inscriptions(): number;
   /** Pins the event of the mark with this id, as a click does, or unpins with null. */
   pin(id: string | null): void;
   /** The pinned event's Q number (`Q…`), or null. */
@@ -138,6 +147,8 @@ export interface ExploreParts {
   root: HTMLElement;
   /** The globe's canvas, whose marks the labels pick; without it (the unit tests), none are. */
   canvas?: HTMLElement;
+  renderer?: WebGLRenderer;
+  onReach?: () => void;
   /** The page's mark and sound knob, which stand over Explore's layer and its plates avoid. */
   chrome?: readonly HTMLElement[];
   control: ViewControl;
@@ -150,6 +161,9 @@ export interface ExploreParts {
    * when the dive lands; by default the one openingForDive picks.
    */
   opening?: Pick<Opening, 'qid' | 'day' | 'at' | 'precision' | 'class'>;
+  /** Start the prototype in the shelf account when its release carries oil. */
+  northSea?: boolean;
+  oil?: OilPanel;
   /** Where to find the events, or null for a globe without them. */
   events?: EventsSource | null;
   /**
@@ -157,7 +171,7 @@ export interface ExploreParts {
    * Explore draws no climate.
    */
   look?: SurfaceLook;
-  release?: ClimateSource;
+  release?: ClimateSource & { oil?: OilRelease };
   /** The look's border steps, where it holds them. */
   borders?: ClockBorders | null;
 }
@@ -176,12 +190,16 @@ export function worldViewOn([lon, lat]: LonLat, viewKm: number): ViewState {
 export function startExplore({
   root,
   canvas,
+  renderer,
+  onReach,
   chrome = [],
   control,
   sound,
   arrive,
   clock = worldClock,
   opening = openingForDive(),
+  northSea = false,
+  oil,
   events: source = null,
   look,
   release,
@@ -221,8 +239,67 @@ export function startExplore({
     climate?.end();
     throw error;
   }
+  const curatedQids = [...new Set([...openings.map((o) => qidNumber(o.qid)), ...byQid.keys()])];
   const events =
-    source && client ? new ExploreEvents({ client, marks: source.marks, focal, arrive }) : null;
+    source && client
+      ? new ExploreEvents({ client, marks: source.marks, focal, arrive, curatedQids })
+      : null;
+  // Only a deliberate visit leaves a way back. Ordinary pinning starts a new exploration.
+  const stops: {
+    qid: number;
+    name: string;
+    span: { t0: number; t1: number };
+    view: ViewState;
+    time: WorldTime;
+  }[] = [];
+  const trail: Trail = {
+    date: ruler.plaque,
+    get previous() {
+      return stops.at(-1);
+    },
+    get busy() {
+      return !!flight || time.moving || !control.settled;
+    },
+    get invitation() {
+      return events?.related.find((event) => !stops.some((stop) => stop.qid === event.qid));
+    },
+    clear: () => {
+      stops.length = 0;
+    },
+    follow(next, name, inView) {
+      const from = events?.focal;
+      if (!from?.span || from.qid !== next.from || trail.busy) return;
+      const stop = {
+        qid: from.qid,
+        name,
+        span: from.span,
+        view: { ...control.current },
+        time: clock.state(),
+      };
+      const [lon, lat] = next.at;
+      // When the destination is already legible, let the light change hands in place.
+      const view = inView
+        ? stop.view
+        : { lon, lat, viewKm: next.kind === 'compare' ? 3000 : 500, tilt: 0, heading: 0 };
+      travel(view, () => {
+        if (labels?.pinned !== from.qid) return;
+        stops.push(stop);
+        time.seek(next.t0);
+        labels.pinEvent(next.qid, { t0: next.t0, t1: next.t1 });
+      });
+    },
+    back() {
+      const stop = stops.at(-1);
+      if (!stop || trail.busy) return;
+      travel(stop.view, () => {
+        if (trail.previous !== stop) return;
+        stops.pop();
+        time.seek(stop.time.day);
+        time.zoomTo(stop.time.spanDays);
+        labels?.pinEvent(stop.qid, stop.span);
+      });
+    },
+  };
   // An emptied Meanwhile hands a keyboard visitor's focus to the events' listbox.
   const meanwhile: ExploreMeanwhile | null = events
     ? new ExploreMeanwhile(
@@ -231,20 +308,165 @@ export function startExplore({
         () => labels?.listbox ?? null,
       )
     : null;
+  // A scene in an account (a farm, a house) need not have its own entry in the event index.
+  let scene: Note | undefined;
+  // A geographic comparison may name the port before a visit. It does not
+  // change the selected place, the date bookmark or the reading history.
+  let comparison: Note | undefined;
+  function markScene(note?: Note) {
+    if (scene === note && !comparison) return;
+    scene = note;
+    comparison = undefined;
+    drawScene(note);
+  }
+  function drawScene(note?: Note) {
+    source?.marks.set(
+      'notebook',
+      note
+        ? [
+            {
+              id: 'note:' + note.id,
+              at: [...note.at],
+              glyph: note.glyph,
+              pace: note.pace,
+              opacity: 1,
+              focal: note === scene,
+              soft: note.kind === 'port',
+            },
+          ]
+        : [],
+    );
+  }
+  function visitNote(note: Reading) {
+    const [lon, lat] = note.at;
+    const viewKm = note.kind === 'index' ? ARRIVE_KM : note.viewKm;
+    travel({ lon, lat, viewKm, heading: 0, tilt: 0 }, () => {
+      labels?.unpin();
+      trail.clear();
+      time.seek(note.day);
+      // A first visit from the index or the port may begin on a centuries-wide
+      // ruler. Keep finer spans intact. Reader changes never enter this path.
+      if ((note.kind === 'port' || note.kind === 'field') && time.spanDays > 20 * YEAR_DAYS)
+        time.zoomTo(20 * YEAR_DAYS);
+      if (note.kind === 'field' && oil) oil.selectEkofisk();
+      else {
+        oil?.tuck();
+        if (!note.qid && note.kind !== 'index') markScene(note);
+      }
+      if (note.qid) {
+        const span = { t0: note.day, t1: note.endDay };
+        // Keep the authored location until the index supplies its own mark.
+        events?.focus({
+          qid: note.qid,
+          span,
+          lock: note.kind === 'index' ? undefined : { at: [lon, lat], cls: note.kind, soft: false },
+        });
+        labels?.pinEvent(note.qid, span);
+      }
+    });
+  }
+  const snapshot = () => ({
+    oil: oil?.snapshot(),
+    view: { ...control.current },
+    time: clock.state(),
+    focal: events?.focal,
+    pinned: labels?.pinned,
+    scene,
+    stops: [...stops],
+  });
+  const book: FieldNotebook<ReturnType<typeof snapshot>> | null =
+    canvas && events && look
+      ? new FieldNotebook({
+          openShelf: release?.oil ? openShelf : undefined,
+          layer,
+          renderer,
+          reachChanged: onReach,
+          atRecord: (entry) => {
+            const { day } = clock.state();
+            return labels?.pinned === entry.qid && day >= entry.day && day < entry.endDay + 1;
+          },
+          field: oil
+            ? {
+                selected: () => oil.field,
+                year: () => HISTORICAL.civil(clock.state().day).year,
+                seek: (year) => time.seek(HISTORICAL.day({ year, month: 7, day: 1 })),
+              }
+            : undefined,
+          pinned: () => labels?.pinned ?? null,
+          current: () =>
+            scene ??
+            (labels?.pinned
+              ? byQid.get(labels.pinned)
+              : oil?.ekofisk
+                ? byId.get('ekofisk')
+                : undefined),
+          snapshot,
+          restore(place) {
+            flight = arriving = visitOrigin = null;
+            labels?.unpin();
+            stops.splice(0, stops.length, ...place.stops);
+            control.go(place.view, true);
+            time.seek(place.time.day);
+            time.zoomTo(place.time.spanDays);
+            oil?.restore(place.oil);
+            markScene(place.scene);
+            events.focus(place.focal ?? null);
+            if (place.pinned && place.focal?.span) labels?.pinEvent(place.pinned, place.focal.span);
+          },
+          visit: visitNote,
+        })
+      : null;
   const labels: ExploreLabels | null =
     events && canvas
       ? new ExploreLabels({
           events,
           canvas,
+          onWheel: (event) => control.wheel(event),
+          trail,
           openings,
+          names: look?.eventNames,
+          notes: book
+            ? {
+                open: (note) => book.open(note),
+                select(page) {
+                  book.select(page);
+                  if (oil?.ekofisk) oil.tuck();
+                },
+                showing: (qid) => book.showing(qid),
+                reading: () => !book.element.hidden,
+                scene: () => scene ?? comparison,
+                clear: () => markScene(),
+                hit: (x, y) =>
+                  scene || comparison
+                    ? source?.marks.hit(x, y) === 'note:' + (scene ?? comparison)?.id
+                    : !!oil?.modelHit(x, y),
+              }
+            : undefined,
           panels: () => [
             ...ruler.panels,
+            ...(book ? [book.element.hidden ? book.tab : book.element] : []),
             ...(meanwhile ? [meanwhile.element] : []),
-            ...(climate ? [climate.legend] : []),
+            ...(climate?.legend.classList.contains('is-shown') ? [climate.legend] : []),
             ...chrome,
           ],
         })
       : null;
+  if (oil && book)
+    oil.notes = {
+      read() {
+        book.open(byId.get('ekofisk'));
+        labels?.unpin();
+      },
+      select() {
+        labels?.unpin();
+        book.close();
+      },
+      port() {
+        book.close();
+        visitNote(byId.get('rotterdam-2-4-a-1973')!);
+      },
+      reader: () => (shelf ? undefined : book.reader),
+    };
   if (meanwhile) layer.append(meanwhile.element);
   if (labels) layer.prepend(labels.element);
   // First in the tab order: the Date and Years shown sliders, then the events.
@@ -267,11 +489,56 @@ export function startExplore({
     ruler.element.after(keys.globe);
     layer.append(keys.caption);
   };
-  /** What a Meanwhile flight's landing does: pins its entry. */
+  // A related visit must yield to manual changes to the ruler or the pin mid-flight.
+  let visitOrigin: { time: WorldTime; pin: number | null } | null = null;
+  /** What the flight does once it lands. */
   let arriving: (() => void) | null = null;
+  let shelf: ShelfStudy | null = null;
+  function openShelf() {
+    if (shelf || left || !dived || !canvas || !release?.oil) return;
+    flight = arriving = visitOrigin = null;
+    const place = { ...control.current },
+      origin = clock.state(),
+      focused = document.activeElement;
+    time.seek(origin.day);
+    layer.inert = true;
+    keys?.dispose();
+    keys = null;
+    if (source) source.marks.strength = 0;
+    look?.eventNames?.set([]);
+    look?.names?.avoid('plates', []);
+    shelf = new ShelfStudy({
+      root,
+      canvas,
+      renderer,
+      url: release.dataHost + '/' + release.oil.key,
+      view: () => control.current,
+      seek: (year) => time.seek(HISTORICAL.day({ year, month: 7, day: 1 })),
+      reach: () => onReach?.(),
+      move(view) {
+        flight = null;
+        if (reducedMotion()) control.go(view, true);
+        else flight = new FreeFlight(control.current, view);
+      },
+      close() {
+        flight = null;
+        shelf?.dispose();
+        shelf = null;
+        layer.inert = false;
+        bindKeys();
+        control.go(place, true);
+        time.seek(origin.day);
+        time.zoomTo(origin.spanDays);
+        onReach?.();
+        if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+      },
+    });
+    time.zoomTo(30 * YEAR_DAYS);
+  }
   /** The flight has landed: the dive, its opening pinned, or a flight to a Meanwhile entry. */
   const land = () => {
     flight = null;
+    visitOrigin = null;
     const arrived = arriving;
     arriving = null;
     if (dived) {
@@ -284,17 +551,35 @@ export function startExplore({
     labels?.land(opening);
     for (const landed of [...landings]) landed();
   };
+  // Date, pin and return history change together at landing. Taking over the camera
+  // mid-flight cancels all three. On the same view there is no need for a flight.
+  function travel(view: ViewState, arriveAt: () => void) {
+    if (left || !dived) return;
+    if (reducedMotion() || viewGap(control.current, view) < 0.01) {
+      control.go(view, true);
+      arriveAt();
+    } else {
+      flight = new FreeFlight(control.current, view);
+      visitOrigin = { time: clock.state(), pin: labels?.pinned ?? null };
+      arriving = arriveAt;
+    }
+  }
   /** Flies to a Meanwhile entry's event, 1,500 km wide, pinning it on landing. */
   const flyTo = (event: MeanwhileEvent) => {
     if (left || !dived) return;
     const [lon, lat] = event.at;
     const { tilt, heading } = control.current;
+    visitOrigin = null;
     flight = new FreeFlight(control.current, { lon, lat, viewKm: ARRIVE_KM, tilt, heading });
-    arriving = () => labels?.pinEvent(event.qid, { t0: event.t0, t1: event.t1 });
+    arriving = () => {
+      trail.clear();
+      labels?.pinEvent(event.qid, { t0: event.t0, t1: event.t1 });
+    };
   };
   if (dived) {
     bindKeys();
     labels?.land(null);
+    if (northSea) openShelf();
   }
   // The arrow keys move time; the globe takes them only from its own stop (timeKeys.ts).
   control.arrowKeys = false;
@@ -302,6 +587,7 @@ export function startExplore({
   // during a flight to a Meanwhile entry takes the view, and nothing is pinned.
   control.onInput = () => {
     if (!flight) return;
+    visitOrigin = null;
     if (dived) [flight, arriving] = [null, null];
     else land();
   };
@@ -334,6 +620,7 @@ export function startExplore({
   };
   if (eventsHook) window.__exploreEvents = eventsHook;
   const labelsHook: ExploreLabelsHook | null = labels && {
+    inscriptions: () => look?.eventNames?.screenBoxes().length ?? 0,
     pin: (id) => (id === null ? labels.unpin() : labels.pin(id)),
     pinned: () => (labels.pinned === null ? null : markIdOf(labels.pinned)),
     hovered: () => labels.hovered,
@@ -344,6 +631,7 @@ export function startExplore({
   if (!flight) borders?.landed();
   /** The pinned event's day, which the ruler's bookmark marks: within its first year. */
   const pinnedDay = (): number | null => {
+    if (scene) return scene.day;
     const qid = labels?.pinned ?? null;
     const span = events?.focal?.qid === qid ? events?.focal?.span : undefined;
     if (qid === null || !span) return null;
@@ -351,33 +639,77 @@ export function startExplore({
   };
 
   return {
+    seek: (day) => time.seek(day),
+    visit(view, day, spanDays) {
+      if (left) return;
+      if (!dived) land();
+      labels?.unpin();
+      visitOrigin = null;
+      arriving = null;
+      flight = reducedMotion() ? null : new FreeFlight(control.current, view);
+      if (!flight) control.go(view, true);
+      time.fly(day, spanDays, { jump: true, durationS: flight?.seconds });
+    },
     landed(cb) {
       landings.add(cb);
       return () => landings.delete(cb);
     },
-    lensShift: () => 0,
+    lensShift: () => shelf?.lensShift() ?? book?.lensShift() ?? 0,
     beforeCamera(nowMs, dtS) {
       if (!left) time.tick(nowMs);
+      shelf?.tick(dtS);
       frameS = dtS;
       fade = Math.max(0, Math.min(1, fade + (left ? -dtS : dtS) / GLOW_FADE_S));
       if (!flight) return;
+      if (
+        visitOrigin &&
+        (clock.state() !== visitOrigin.time || time.moving || labels?.pinned !== visitOrigin.pin)
+      ) {
+        control.onInput();
+        return;
+      }
       control.go(flight.step(dtS), true);
       if (flight.done) land();
     },
     afterPlace(frame, nowMs) {
       // Through a flight the climate keeps its field and the events their question; each asks for
       // where the flight lands, once it has, so nothing is fetched for eras flown past.
-      climate?.update(frameS, fade, time.flying);
-      borders?.update(frame, frameS);
-      events?.update(frame, clock.state(), nowMs, time.flying);
+      climate?.update(frameS, shelf ? 0 : fade, time.flying);
+      borders?.update(frame, frameS, !!shelf);
+      if (shelf) {
+        shelf.frame(frame);
+        return;
+      }
+      events?.update(frame, clock.state(), nowMs, time.flying, trail.invitation);
+      if (
+        scene &&
+        (events?.focal ||
+          (!time.flying &&
+            !inWindow({ t0: scene.day, t1: scene.endDay }, tapeWindow(clock.state()))))
+      )
+        markScene();
+      const port =
+        !scene &&
+        !events?.focal &&
+        oil?.ekofisk &&
+        book?.reader === 'geography' &&
+        HISTORICAL.civil(clock.state().day).year >= 1971
+          ? byId.get('rotterdam-2-4-a-1973')
+          : undefined;
+      if (port !== comparison) {
+        comparison = port;
+        drawScene(scene ?? port);
+      }
       if (dived && !left)
         meanwhile?.ask(frame, clock.state(), [control.current.lon, control.current.lat]);
     },
     ui(drawn, nowMs) {
+      if (shelf) return;
       ruler.pin = pinnedDay();
       ruler.frame();
       climate?.ui();
       labels?.update(nowMs);
+      book?.update();
       // The state names stand clear of the plates, from the next draw.
       look?.names?.avoid(
         'plates',
@@ -403,11 +735,15 @@ export function startExplore({
             flying: flight !== null,
           },
     leave() {
+      shelf?.dispose();
+      shelf = null;
       left = true;
       flight = null;
       arriving = null;
       landings.clear();
       layer.inert = true;
+      markScene();
+      book?.close();
       keys?.dispose();
       keys = null;
       labels?.leave();
@@ -416,12 +752,16 @@ export function startExplore({
       sound.leave();
     },
     end() {
+      shelf?.dispose();
       flight = null;
       arriving = null;
       landings.clear();
       keys?.dispose();
       keys = null;
       labels?.dispose();
+      markScene();
+      if (oil) oil.notes = undefined;
+      book?.dispose();
       look?.names?.avoid('plates', []);
       events?.dispose();
       borders?.end();

@@ -1,10 +1,8 @@
 // Where an event's plate stands beside its mark (spec section 3, Avoidance): on the first side of
 // right, left, above and below whose plate stays in view and clear of what it must not cover (the
 // other plate, the ruler, Meanwhile, the legend and the focal ember), and of its own mark wherever
-// the relief may lift it. A plate keeps its side while
-// that side still serves, with a few pixels' grace, so it does not hop from side to side as the
-// globe turns under it; only when its side is blocked does it take the first that is not. When
-// none is clear it keeps its side, held within the view.
+// the relief may lift it. A pinned plate prefers the side that hides the fewest other marks.
+// Among equally good sides, keep the current one with a few pixels' grace as the globe turns.
 
 /** A rectangle on the page, CSS px. */
 export interface Box {
@@ -94,9 +92,8 @@ function blocks(box: Box): boolean {
 }
 
 /**
- * The plate's side and box: its `current` side while that still serves within GRACE_PX, else the
- * first of SIDES in view and clear of `obstacles`, else its current side (or the first) held
- * within the view.
+ * A plate must clear the panels before it can yield to neighbouring marks. Try the current
+ * side first with GRACE_PX to spare, then the others in their usual order.
  */
 export function placePlate(
   anchor: PlateAnchor,
@@ -104,10 +101,12 @@ export function placePlate(
   current: Side | null,
   obstacles: readonly Box[],
   view: { width: number; height: number },
+  neighbours?: readonly Box[],
 ): Placement {
   const solid = obstacles.filter(blocks);
-  const serves = (side: Side, grace: number) => {
-    const box = plateBox(anchor, size, side);
+  let best: Placement | undefined;
+  let fewest = Infinity;
+  const consider = (side: Side, box: Box, grace: number) => {
     const inner = {
       left: box.left + grace,
       top: box.top + grace,
@@ -119,13 +118,36 @@ export function placePlate(
       inner.top >= EDGE_PX &&
       inner.right <= view.width - EDGE_PX &&
       inner.bottom <= view.height - EDGE_PX;
-    return inView && solid.every((obstacle) => !overlaps(inner, obstacle));
+    if (!inView || solid.some((obstacle) => overlaps(inner, obstacle))) return;
+    const placed = within(box, view);
+    const covered = neighbours?.reduce((n, mark) => n + Number(overlaps(placed, mark)), 0) ?? 0;
+    if (covered < fewest) {
+      best = { side, box: placed };
+      fewest = covered;
+    }
   };
-  const chosen =
-    (current && serves(current, GRACE_PX) ? current : SIDES.find((side) => serves(side, 0))) ??
-    current ??
-    'right';
-  return { side: chosen, box: within(plateBox(anchor, size, chosen), view) };
+  const sides = current ? [current, ...SIDES.filter((s) => s !== current)] : SIDES;
+  for (const side of sides) {
+    consider(side, plateBox(anchor, size, side), side === current ? GRACE_PX : 0);
+    if (fewest === 0) break;
+  }
+  // In a short view a tall pin may fit between the header and the ruler only if
+  // it slides along its side. Keep the anchor alongside it, never underneath.
+  if (!best && neighbours) {
+    for (const side of sides) {
+      if (side !== 'left' && side !== 'right') continue;
+      const box = plateBox(anchor, size, side);
+      for (const panel of solid) {
+        if (!overlaps(box, panel)) continue;
+        const top =
+          panel.top < anchor.y ? panel.bottom + GRACE_PX : panel.top - GRACE_PX - size.height;
+        const bottom = top + size.height;
+        if (top <= anchor.y && anchor.y <= bottom) consider(side, { ...box, top, bottom }, 0);
+      }
+    }
+  }
+  const side = current ?? 'right';
+  return best ?? { side, box: within(plateBox(anchor, size, side), view) };
 }
 
 /** The box moved, as little as it takes, to within EDGE_PX of the view's edges where it fits. */

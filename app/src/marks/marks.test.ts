@@ -208,6 +208,22 @@ describe('MarkLayer', () => {
     expect(marks.placed().map(({ id }) => id)).toEqual(['focal', 'hovered', 'high', 'low']);
   });
 
+  it('returns contrast to a secondary seal on hover without shifting either seal', () => {
+    const marks = layer();
+    const placed = (hover: boolean) => {
+      marks.set('events', [
+        mark('lead', [20, 10], { score: 100 }),
+        mark('detail', [20, 10], { secondary: true, hover }),
+      ]);
+      marks.place(view);
+      return marks.placed().find((m) => m.id === 'detail')!;
+    };
+    const dim = placed(false);
+    const bright = placed(true);
+    expect(dim.alpha).toBeLessThan(bright.alpha);
+    expect(dim).toMatchObject({ x: bright.x, y: bright.y, rPx: bright.rPx });
+  });
+
   it('uploads its table only when the view or a fade changed', () => {
     const marks = layer();
     marks.set('events', [mark('a', [20, 10])]);
@@ -672,6 +688,27 @@ describe('fanOffsets', () => {
 
 describe('MarkLayer’s marks at one place', () => {
   const view = over([20, 10], 0.47);
+
+  it.each([true, false])(
+    'keeps the focal event at its zoom anchor as a city appears there (event first: %s)',
+    (eventFirst) => {
+      const marks = new MarkLayer(() => cells);
+      const event = mark('quake', [20, 10], { focal: true });
+      const city = mark('city', [20.01, 10.02], { opacity: 0.84 });
+      marks.set('events', eventFirst ? [event, city] : [city, event]);
+      marks.place(view);
+      const [quake, neighbor] = marks.placed();
+      expect(quake!.id).toBe('quake');
+      expect(quake!.x).toBeCloseTo(720);
+      expect(quake!.y).toBeCloseTo(450);
+      expect(Math.hypot(neighbor!.x - 720, neighbor!.y - 450)).toBeCloseTo(
+        FAN_APART * quake!.rPx,
+        2,
+      );
+      expect(marks.hit(720, 450)).toBe('quake');
+      expect(marks.hit(neighbor!.x, neighbor!.y)).toBe('city');
+    },
+  );
 
   it('stands them apart, drawn, picked and spanned where each stands', () => {
     const marks = new MarkLayer(() => cells);

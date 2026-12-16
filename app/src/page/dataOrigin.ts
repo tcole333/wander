@@ -33,3 +33,12 @@ export function dataOverride(page: { hostname: string; search: string }): string
   const origin = DATA_SERVERS[asked] ?? asked;
   return URL.canParse(origin) ? new URL(origin).origin : null;
 }
+
+/** Carry a local release across the lobby and journal. Never forward other query parameters. */
+export function withLocalData(
+  path: '/' | '/energy/',
+  page: { hostname: string; search: string },
+): string {
+  const origin = dataOverride(page);
+  return origin ? path + '?' + new URLSearchParams({ data: origin }).toString() : path;
+}

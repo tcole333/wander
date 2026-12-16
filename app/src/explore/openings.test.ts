@@ -3,6 +3,7 @@ import { tunables } from '../config/tunables';
 import { dayFromIso } from '../story/dates';
 import {
   openingForDive,
+  previewOpening,
   openingRequested,
   openings,
   openingsFromLock,
@@ -147,6 +148,21 @@ describe('the pick', () => {
 });
 
 describe('?opening=', () => {
+  it('previews Lisbon without spending it, then offers another opening after the dive', () => {
+    const storage = memoryStorage();
+    vi.stubGlobal('localStorage', storage);
+    try {
+      const page = { hostname: 'localhost', search: '' };
+      const preview = previewOpening(page);
+      expect(preview.qid).toBe('Q191055');
+      expect(storage.length).toBe(0);
+      expect(openingForDive(page, preview.qid)).toBe(preview);
+      expect(previewOpening(page).qid).not.toBe(preview.qid);
+      expect(previewOpening({ ...page, search: '?opening=Q48314' }).qid).toBe('Q48314');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('opens a dive on the pinned opening on this machine, and on any other elsewhere', () => {
     vi.stubGlobal('localStorage', memoryStorage());
     const pinned = { hostname: '127.0.0.1', search: '?opening=Q83224' };

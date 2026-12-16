@@ -44,7 +44,8 @@ async function hosted(events: boolean): Promise<Release> {
   const root = join(repo, 'build', 'fixture');
   mkdirSync(join(root, 'rel'), { recursive: true });
   mkdirSync(join(repo, 'build', 'stages'), { recursive: true });
-  const linked = events ? ['surf', 'fd', 'lic', 'ev'] : ['surf', 'fd', 'lic'];
+  const linked = ['surf', 'fd', 'lic', 'ov', 'pt'];
+  if (events) linked.push('ev');
   for (const dir of linked) symlinkSync(join(REPO_ROOT, 'build', 'fixture', dir), join(root, dir));
   symlinkSync(
     join(REPO_ROOT, 'build', 'stages', 'fixture'),

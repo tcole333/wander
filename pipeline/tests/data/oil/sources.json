@@ -1,0 +1,29 @@
+[
+  {
+    "source": "ross-mahdavi-2015",
+    "file": "sources/ross-mahdavi-2015/oil.csv",
+    "sha256": "8b9a63557c095da3599f34690972373c579b5576eeea18e68c44961b35ad3318",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attribution": "Michael Ross and Paasha Mahdavi (2015), Oil and Gas Data, 1932-2014. Harvard Dataverse, V2, DOI 10.7910/DVN/ZTPW0Y. Annual oil production in metric tonnes.",
+    "landing_page": "https://doi.org/10.7910/DVN/ZTPW0Y"
+  },
+  {
+    "source": "sodir-20261213",
+    "file": "sources/sodir-20261213/field_production_yearly.csv",
+    "sha256": "1e4025944eec7e5aee91316c98da2a8f4b2277de80543eed93a30320842ea1f7",
+    "license": "NLOD-2.0",
+    "license_url": "https://data.norge.no/nlod/en/2.0",
+    "attribution": "Norwegian Offshore Directorate, FactPages and FactMaps. Net oil by field through 2000, converted from million standard cubic metres to standard cubic metres. Representative points derived from field outlines.",
+    "landing_page": "https://www.sodir.no/en/facts/data-and-analyses/open-data/"
+  },
+  {
+    "source": "sodir-20261213",
+    "file": "sources/sodir-20261213/fldArea.zip",
+    "sha256": "5a45c88b5b8a36fbcca16db87a71ae82cf1471b54ce001772281279489039bb4",
+    "license": "NLOD-2.0",
+    "license_url": "https://data.norge.no/nlod/en/2.0",
+    "attribution": "Norwegian Offshore Directorate, FactPages and FactMaps. Net oil by field through 2000, converted from million standard cubic metres to standard cubic metres. Representative points derived from field outlines.",
+    "landing_page": "https://www.sodir.no/en/facts/data-and-analyses/open-data/"
+  }
+]

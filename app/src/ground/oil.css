@@ -1,0 +1,294 @@
+.ground-oil {
+  position: absolute;
+  z-index: 11;
+  top: 56px;
+  right: 26px;
+  font: 15px/1.3 var(--reading);
+  font-variant-numeric: tabular-nums;
+}
+.ground-oil:has(~ .ground-panel[open]),
+.ground-oil:has(~ .wu-explore.is-reading),
+.ground-oil:not([hidden]) ~ .wu-mode > .wu-meanwhile {
+  visibility: hidden;
+}
+.ground-oil .ground-sheet {
+  padding: 10px 16px 12px;
+}
+.oil-visits,
+.oil-head,
+.oil-reading,
+.oil-axis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.oil-visits {
+  margin-top: 5px;
+}
+.ground-panel .oil-visits {
+  display: grid;
+  grid-template-columns: auto auto;
+  row-gap: 4px;
+  text-align: left;
+}
+.ground-panel .oil-visits > button {
+  text-align: left;
+}
+.ground-panel .oil-visits > button:first-child {
+  grid-column: 1 / -1;
+}
+.oil-head {
+  padding-bottom: 5px;
+  border-bottom: 1px solid #795d3a66;
+}
+.oil-head h3 {
+  margin: 0;
+  font: small-caps 17px var(--display);
+  letter-spacing: 0.065em;
+}
+.oil-close {
+  margin-right: -5px;
+  background: none;
+  border: 0;
+  padding: 0 5px;
+  color: var(--garnet);
+  font: 23px/24px var(--reading);
+  cursor: pointer;
+}
+.oil-read:not([hidden]) {
+  color: var(--garnet);
+  display: block;
+  width: 100%;
+  text-align: center;
+  border: 0;
+  border-top: 1px solid #795d3a66;
+  background: none;
+  padding: 9px 0 4px;
+  font:
+    22px/1.15 Reed,
+    cursive;
+  cursor: pointer;
+}
+.oil-read em {
+  display: block;
+  font: italic 15px var(--reading);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.oil-read:hover {
+  background: #82472510;
+}
+.ground-sheet .oil-status:not(:empty) {
+  margin: 12px 0;
+}
+.oil-status:not(:empty) + .oil-register {
+  display: none;
+}
+.oil-register select {
+  margin: 10px 0 2px -4px;
+  width: calc(100% + 4px);
+  border: 0;
+  background: transparent;
+  color: var(--garnet);
+  cursor: pointer;
+  font: 700 18px/1.35 var(--display);
+}
+.oil-register select:hover {
+  background: #82472510;
+}
+.oil-unit {
+  font-size: 14px;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.oil-reading {
+  margin: 8px 0;
+  font: 600 20px/1.2 var(--reading);
+}
+.oil-date {
+  color: var(--garnet);
+}
+.oil-chart {
+  position: relative;
+}
+.oil-graph {
+  height: 60px;
+  display: flex;
+  gap: 1px;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--ink-soft);
+  background: repeating-linear-gradient(#795d3a36 0 1px, transparent 1px 25%);
+}
+.oil-graph span {
+  flex: 1;
+  position: relative;
+}
+.oil-bar {
+  min-height: 2px;
+  background: #795632;
+}
+.oil-zero {
+  height: 1px;
+  background: var(--ink);
+}
+.oil-graph .is-year {
+  background-color: var(--garnet);
+}
+.oil-graph .is-year::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px solid var(--garnet);
+  height: 60px;
+}
+.oil-graph .is-year::after {
+  content: '';
+  position: absolute;
+  bottom: 58px;
+  left: calc(50% - 4px);
+  border: 4px solid transparent;
+  border-top: 6px solid var(--garnet);
+}
+/* The bars are the track. The selected year carries the engraved needle above. */
+.oil-chart input[type='range'] {
+  position: absolute;
+  inset: 0;
+  appearance: none;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: ew-resize;
+  opacity: 0;
+}
+.oil-chart input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--step);
+  height: 60px;
+}
+.oil-chart input::-moz-range-thumb {
+  width: var(--step);
+  height: 60px;
+}
+.oil-hint {
+  font-style: italic;
+}
+.oil-chart:has(:focus-visible) {
+  outline: 2px solid var(--garnet);
+  outline-offset: 2px;
+}
+.oil-axis {
+  color: var(--ink-soft);
+  font-size: 13px;
+  padding-top: 3px;
+}
+.ground-oil .oil-visits {
+  border-top: 1px solid #795d3a66;
+  padding-top: 7px;
+}
+.ground-name.oil-label {
+  visibility: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+  border: 0;
+  padding: 3px 7px;
+  background: rgb(32 21 12 / 0.72);
+  border-radius: 2px;
+  font-size: 15px;
+  line-height: 18px;
+  text-align: left;
+  box-shadow: 0 1px 4px #1b100c55;
+}
+.ground-name.oil-label.is-selected,
+.ground-name.oil-label:hover {
+  background: var(--brushed), linear-gradient(#672631, #431920);
+  outline: 1px solid var(--brass-lit);
+}
+.oil-label span {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  color: #f3d7a0;
+}
+
+/* The platform and its inscription share a center at the waterline. */
+.ground-name.oil-label.is-cast {
+  text-align: center;
+  font: small-caps 15px/19px var(--display);
+  letter-spacing: 0.075em;
+  color: var(--brass-hi);
+  text-shadow: 0 1px 1px #110905;
+  background: var(--brushed), linear-gradient(#302319, #16110d);
+  outline: 1px solid var(--brass);
+  box-shadow:
+    inset 0 1px 0 #edc67a52,
+    inset 0 -1px 0 #160b06,
+    var(--cast-near);
+  span {
+    font: italic 14px/17px var(--reading);
+    letter-spacing: 0.01em;
+    color: var(--ivory);
+  }
+  &:hover,
+  &:focus-visible {
+    outline: 2px solid var(--brass-hi);
+    background: var(--brushed), linear-gradient(#672631, #431920);
+  }
+}
+
+/* Keep the field in sight when the visitor puts the full-page notebook away. */
+@media (max-width: 800px) {
+  .ground-oil:not([hidden]):has(.oil-read:not([hidden])) {
+    padding: 8px;
+    .ground-sheet {
+      padding: 6px 12px;
+    }
+    .oil-head {
+      position: absolute;
+      right: 21px;
+      top: 14px;
+      border: 0;
+    }
+    .oil-head h3,
+    .oil-visits,
+    .oil-unit,
+    .oil-read span,
+    .oil-axis {
+      display: none;
+    }
+    select {
+      width: calc(100% - 30px);
+      margin: 0 0 0 -4px;
+    }
+    .oil-reading {
+      margin: 4px 0;
+      font-size: 16px;
+    }
+    .oil-graph,
+    .oil-graph .is-year::before {
+      height: 34px;
+    }
+    .oil-graph .is-year::after {
+      bottom: 32px;
+    }
+    .oil-read {
+      padding: 8px 0 3px;
+      border: 0;
+    }
+    & ~ .wu-explore .fn-tab {
+      visibility: hidden;
+    }
+  }
+}
+@media (max-width: 510px) {
+  :has(> .wu-explore) > .wu-chrome:not(.in-lobby) .wu-mark {
+    left: 6px;
+    top: 19px;
+    scale: 0.6;
+  }
+}
+@media (max-width: 365px) {
+  :has(> .wu-explore) > .wu-chrome:not(.in-lobby) .wu-mark {
+    scale: 0.44;
+  }
+}

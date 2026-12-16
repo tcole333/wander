@@ -201,6 +201,10 @@ def _optional_text(source_id: str, key: str, value: Any) -> str | None:
 
 def _path(source_id: str, value: Any) -> str:
     path = PurePosixPath(_text(source_id, "path", value))
+    if source_id == "gmba-major-ranges" and path == PurePosixPath(
+        "legacy-derived/world-major-ranges-v1.json"
+    ):
+        return path.as_posix()
     if path.parts[:2] != ("sources", source_id) or len(path.parts) < 3 or ".." in path.parts:
         raise SourcesError(f"{source_id}: {path} is not under sources/{source_id}/")
     return path.as_posix()

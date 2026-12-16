@@ -26,8 +26,11 @@ prototype source in `docs/reference/spike/` for the three.js prototype that prov
 
 A short opening plays, a few seconds long and skippable: the armillary rings swing into place and
 the globe settles. The visitor lands in the lobby: the instrument at world view, slowly turning,
-with the stories presented as plaques and faint ambient events from the global event index glowing
-on the globe. Choosing a story flies the camera into its first beat.
+with a question and one light naming a place and year. On the first visit the question opens
+on Lisbon in 1755. The light and Explore the globe both lead there. Returning from Explore
+offers another opening, avoiding recent choices. Guided stories sit below the question.
+Choosing one flies the camera into its first beat. Releases without an event index offer
+the guided stories alone.
 
 ### Stories
 
@@ -43,7 +46,7 @@ A story is a sequence of beats. Each beat sets:
 - sources
 
 Play advances through beats with camera flights between them; next and back step manually. At any
-beat the visitor can break out: scrub time, spin and zoom the globe, open Meanwhile, toggle layers.
+beat the visitor can break out: scrub time, spin and zoom the globe, open Elsewhere, toggle layers.
 "Resume story" returns to the beat they left.
 
 **Beat display.** Date, title, and narrative in a vivid, plain, present-tense voice ("On 10 April
@@ -74,18 +77,48 @@ shows, and as the visitor zooms into the region the battles take over while the 
 outline and label behind them. Events fade in and out with a little hysteresis so they never
 flicker while scrubbing or zooming. A story's focal events always show.
 
+In Explore, the pin alone burns orange. A few other subjects keep their full contrast.
+Finer events come in more quietly and brighten when pointed at or reached with the keyboard.
+
+Where the index supports a connection, the pin offers one more visit. A pale rim singles out
+the destination when its seal has room. Otherwise a small brass tab can stand by the date or
+the pin. Two battles may share a campaign. Two nearby earthquakes on different days invite
+comparison without claiming that one caused the other. Following a suggestion moves the date
+on arrival. Return restores the previous event, place, zoom and span of time. Every event
+remains open to direct exploration.
+
+### Field Notes
+
+Field Notes are the field guide to Explore. A visitor can start anywhere on the globe.
+Selecting an event while reading turns the guide to that event, even if it has only a name,
+a date and a source in the index. Where a writer has followed the evidence further, a sketch
+or a question in the margin can suggest a place to look next.
+
+At Ekofisk the field produces oil in 1971. The platform in the sketch starts producing in
+1974. How does oil reach the surface in the meantime? A visitor can turn the ruler, compare
+the Energy and Materials notes, follow the deck back to Rotterdam or pick another event
+entirely. Changing readers keeps the same place and time.
+
+Following a link turns the page. **Show on globe** makes the trip. **Back** restores the
+previous view, date, selection and passage. Closing the guide leaves the visitor where they are.
+
 ### Camera
 
 Dragging spins the globe with north kept up. The wheel zooms continuously from the whole
-instrument down to island scale; the armillary rings fade as the camera passes through them. Named
-camera views exist only as story beats.
+instrument down to island scale. In Explore the ground under the pointer stays in place.
+Over an event the wheel holds its seal steady. The armillary rings fade as the camera
+passes through them. Named camera views exist only as story beats.
 
-### Meanwhile
+### Elsewhere
 
-A panel listing notable events happening elsewhere at the same time as the current beat or scrub
-position, drawn from the global event index and ranked by notability. Each story can pin or hide
-specific entries. Each entry shows its direction from the current view as a compass bearing (an
-idea from the first prototype that worked well), and selecting it flies the globe there.
+Elsewhere opens on request and lists notable events around the current date, with a compass
+bearing for each. Choosing one closes the list and flies there. In a story, the card shows
+the event and its source and the clock follows its date. Resume story returns to the
+interrupted beat.
+
+A connection within a story can also appear on the ruler when the visitor pauses. At the
+Tambora eruption, “Snow in June” leads to New England in 1816 and offers a way back.
+All beats remain available in any order.
 
 ### Layers
 
@@ -144,8 +177,8 @@ synthesis falls short. A music score and narration are candidates for after v1.
 
 Every story is also readable as a plain illustrated article: the same text, images, dates, and
 sources on a normal web page. It is linkable and shareable, and it is what visitors see when WebGL
-is unavailable. It arrives in milestone 5; until then those visitors get the story's card, its
-title and blurb.
+is unavailable. The lobby links to the reading index at `/stories/`. Each beat card links to its
+place in the article. Before a story is chosen, a browser without WebGL opens the reading index.
 
 ### Credits
 
@@ -208,7 +241,7 @@ areas, climate data, and the thematic layers.
 - A story is one Markdown file (`stories/<story>/story.md`, beside its datasets, audio and media
   lock): a small data block per beat (date, camera, focal event, layers,
   effects, image, sources) and the beat's prose. One schema validates every story at build time.
-- Claude drafts stories from real sources; the owner edits the voice and approves.
+- Draft stories from real sources. The owner edits the voice and approves.
 - Every beat cites at least one source (title, author or publisher, link). Dates, numbers, and
   quotes come from a cited source. Illustrative visuals do not need sources.
 - Before a story ships, a separate fact-check pass verifies each claim against its cited source.

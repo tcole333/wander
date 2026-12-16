@@ -69,6 +69,8 @@ export interface MarkSpec {
   /** The active event: its ember ring, the only mark bright enough to bloom. */
   focal?: boolean;
   hover?: boolean;
+  /** A lower-ranked event in a busy view. It regains full contrast on hover or focus. */
+  secondary?: boolean;
   /** An expanded parent: its glyph as an outline. */
   hollow?: boolean;
   /** An inherited or derived place, or a date known only to the year: a softer outer edge. */
@@ -409,13 +411,16 @@ export interface FanMark {
   score: number;
   id: string;
   group?: string;
+  /** The place held under the pointer while zooming. Its neighbors make room for it. */
+  focal?: boolean;
 }
 
 /**
  * How far to move each of `marks` on screen, CSS px, as [dx, dy] pairs, so that no two of radius
  * `rPx` stand closer than FAN_APART radii, center to center: each pair that would overlap is pushed
  * apart along the line between them, each mark in proportion to how present the other is, so a
- * mark fading in slides out from under one already standing, which gives way as it comes. Marks at
+ * mark fading in slides out from under one already standing, which gives way as it comes. The
+ * focal event stays at its place when a neighboring mark appears during a zoom. Marks at
  * one spot stand side by side on screen, the higher-scored to the left. Marks of one group never
  * push each other. Every round takes its pushes from the same places, so the result does not hang
  * on the marks' order, and it changes only as the view or a fade does.
@@ -459,11 +464,15 @@ export function fanOffsets(marks: readonly FanMark[], rPx: number): Float64Array
             // From a to b; at one spot, side by side, the earlier to the left.
             const [ux, uy] =
               d < SAME_SPOT_PX ? [leftOf(a, b) ? 1 : -1, 0] : [(q.x - p.x) / d, (q.y - p.y) / d];
-            const half = (apart - d) / 2;
-            push[i]!.x -= ux * half * b.alpha;
-            push[i]!.y -= uy * half * b.alpha;
-            push[j]!.x += ux * half * a.alpha;
-            push[j]!.y += uy * half * a.alpha;
+            const shift = (apart - d) / (a.focal || b.focal ? 1 : 2);
+            if (!a.focal) {
+              push[i]!.x -= ux * shift * b.alpha;
+              push[i]!.y -= uy * shift * b.alpha;
+            }
+            if (!b.focal) {
+              push[j]!.x += ux * shift * a.alpha;
+              push[j]!.y += uy * shift * a.alpha;
+            }
             moved = true;
           }
         }
@@ -640,7 +649,9 @@ export class MarkLayer {
       if (!cell || entry.family < 0) continue;
       const limb = limbFade(dir, view.camera);
       const facing = facingOf(dir, view.camera);
-      const alpha = Math.min(1, Math.max(0, spec.opacity)) * this.strength * limb;
+      // Keep this separate from the arrival fade so the neighbours stay put on hover.
+      const contrast = spec.secondary && !spec.focal && !spec.hover ? 0.65 : 1;
+      const alpha = Math.min(1, Math.max(0, spec.opacity)) * this.strength * limb * contrast;
       if (alpha < 1 / 255) continue;
       clip.set(dir.x, dir.y, dir.z, 1).applyMatrix4(view.toClip);
       if (clip.w <= 0) continue;
@@ -940,6 +951,7 @@ export class MarkLayer {
         score: spec.score ?? 0,
         id: spec.id,
         group: spec.group,
+        focal: spec.focal,
       })),
       rPx,
     );

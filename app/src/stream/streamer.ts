@@ -446,6 +446,7 @@ export const createSurfaceStreamer = (async (
     layer,
     pools,
     geometry: instances.geometry,
+    drawnTiles: () => drawnTiles,
     params,
 
     inspectMemory(account) {

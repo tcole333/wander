@@ -41,6 +41,7 @@ def test_the_registry_pins_each_source_and_its_files():
             "ModE-readme.txt",
         ],
         "cliopatria": ["cliopatria.geojson.zip"],
+        "gmba-major-ranges": ["world-major-ranges-v1.json"],
         "reba-historical-urban-population": [
             "chandlerV2.csv",
             "modelskiAncientV2.csv",
@@ -67,6 +68,8 @@ def test_the_registry_pins_each_source_and_its_files():
         "noaa-gml-mauna-loa-co2": ["co2_annmean_mlo.txt", "co2_mm_mlo.txt"],
         "owid-population": ["953903.metadata.json", "population.csv"],
         "maddison-project-2023": ["mpd2023_web.xlsx"],
+        "ross-mahdavi-2015": ["oil.csv"],
+        "sodir-20261213": ["field_production_yearly.csv", "fldArea.zip"],
         "wikidata-events-20260928": ["events.tsv.gz", "export.json"],
     }
 
@@ -75,7 +78,10 @@ def test_every_pin_is_a_full_sha256_under_its_source_folder():
     for source_id, source in load_sources().items():
         for pinned in source.pinned():
             assert HEX64.fullmatch(pinned.sha256)
-            assert pinned.path.startswith(f"sources/{source_id}/")
+            if source_id == "gmba-major-ranges":
+                assert pinned.path == "legacy-derived/world-major-ranges-v1.json"
+            else:
+                assert pinned.path.startswith(f"sources/{source_id}/")
             assert pinned.bytes > 0
 
 

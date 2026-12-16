@@ -1,15 +1,7 @@
-/* The lobby (plaques.ts, lobby.ts) in the walk's materials (tokens.css, walkUi.css): a heading cut
-   in gilt over a hairline, and each story's plaque in dark cast brass lit from
-   the lamp at the upper left: an engraved medallion, the title in gilt, the years in brass small
-   capitals, the blurb in ivory and Begin at its foot. A hovered or focused plaque catches the lamp
-   along its edge, and an ember wakes in its socket and in its medallion's crater. The plaques
-   stand on a shelf that reaches down to the window's foot and scrolls within itself where they
-   outrun it, More engraved below it while any wait under its faded foot. The lamp's pool falls on
-   the wall behind them, and the Credits link is engraved at the top right. The walk's UI arrives
-   from here: its ruler rises during the dive, and its card and Meanwhile come in at the landing. */
-
+/* A question in the lamplight, one brass handle for Explore and a shelf of guided stories. */
+.lobby-light,
 .lobby-column,
-.lobby-credits {
+.lobby-links {
   opacity: 0;
   visibility: hidden;
   transition:
@@ -18,8 +10,9 @@
     visibility 0s 0.9s;
 }
 
+.lobby.is-shown .lobby-light,
 .lobby.is-shown .lobby-column,
-.lobby.is-shown .lobby-credits {
+.lobby.is-shown .lobby-links {
   opacity: 1;
   visibility: visible;
   transition:
@@ -51,7 +44,7 @@
 
 .lobby-column {
   --delay: 0.15s;
-  --top: 146px;
+  --top: max(112px, 21dvh);
   /* Room either side of the shelf for the plaques' cast shadows and lit glow, which its scroll box
      would otherwise clip. */
   --bleed: 28px;
@@ -65,9 +58,9 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  left: 30px;
+  left: clamp(30px, 3.7vw, 76px);
   top: var(--top);
-  width: 356px;
+  width: clamp(340px, 33vw, 550px);
   max-height: calc(100dvh - var(--top));
   translate: -14px 0;
 }
@@ -82,8 +75,19 @@
 
 /* Chosen: the plaques slide away to the left, as if drawn back into the wall, and the Credits
    link lifts away where it stands, clear of the globe. */
+.lobby.is-shown .lobby-light {
+  transition: opacity 0.7s ease var(--delay);
+}
+.lobby.is-leaving .lobby-light {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.35s ease,
+    visibility 0s 0.35s;
+}
+
 .lobby.is-leaving .lobby-column,
-.lobby.is-leaving .lobby-credits {
+.lobby.is-leaving .lobby-links {
   opacity: 0;
   visibility: hidden;
   translate: -64px 0;
@@ -93,26 +97,37 @@
     visibility 0s 0.55s;
 }
 
-.lobby.is-leaving .lobby-credits {
+.lobby.is-leaving .lobby-links {
   translate: 0 -6px;
 }
 
-.lobby-head {
-  margin: 0 0 0 2px;
-  font: 400 22px/1.2 var(--display);
-  background: linear-gradient(172deg, #f6e2ae, #d6b06a 45%, #a67c3c 70%, #cfa862);
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0.5px 1.5px 0.5px rgb(0 0 0 / 0.9));
+.lobby-question {
+  font: 400 clamp(29px, 3vw, 47px)/1.27 var(--display);
+  color: #f5dfb9;
+  text-wrap: balance;
+  letter-spacing: -0.028em;
+  margin: 0 0 clamp(24px, 5.6vh, 64px);
+  text-shadow: 0 2px 3px #000;
 }
-
-.lobby-rule {
-  flex: none;
+.lobby-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 17px;
+  width: 81%;
+  font: 400 clamp(11px, 0.92vw, 15px)/1.5 var(--display);
+  color: var(--brass-hi);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.lobby-head::after {
+  content: '';
+  flex: 1;
   height: 1px;
-  margin: 12px 0 0;
-  background: linear-gradient(90deg, #b08a4a, rgb(176 138 74 / 0.35) 60%, transparent);
-  box-shadow: 0 1px 0 rgb(0 0 0 / 0.6);
+  background: linear-gradient(to right, #997444, #61472155);
+}
+.lobby-plaque + .lobby-head {
+  margin-top: clamp(32px, 7vh, 76px);
 }
 
 /* The plaques' shelf. Where they outrun the window it scrolls within itself, with no bar: plaques
@@ -159,44 +174,71 @@
   );
 }
 
-/* A story's plaque: dark cast brass (walkUi.css .wu-brass), its lettering cut into it. */
 .lobby-plaque {
   position: relative;
-  display: grid;
-  grid-template-columns: 60px 1fr 12px;
-  column-gap: 16px;
-  align-items: start;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 18px 18px 19px 16px;
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.35vw, 24px);
+  padding: 0;
+  border: none;
+  background: transparent;
   cursor: pointer;
-  text-align: left;
-  transition:
-    box-shadow 0.35s,
-    filter 0.35s;
+  color: var(--ivory);
+  font: 400 clamp(17px, 1.52vw, 25px)/1.3 var(--display);
+  text-shadow: 1px 2px 3px #000;
+  transition: filter 0.25s;
 }
 
-.lobby-plaque + .lobby-plaque {
-  margin-top: 14px;
-}
-
-/* Lit: the lamp catches its edge, and its brass warms. */
-.lobby-plaque:is(:hover, :focus-visible) {
-  border-image: linear-gradient(135deg, #fff0c8, #dcb46c 22%, #9a7438 55%, #4a3517 100%) 1;
-  filter: brightness(1.07);
+.lobby-plaque[data-choice] {
+  border: 2px solid transparent;
+  border-image: linear-gradient(135deg, #f5d89c, #bd8a48 30%, #daa75a 60%, #74512c) 1;
+  background:
+    var(--rivet) left 5px top 5px / 6px 6px no-repeat,
+    var(--rivet) right 5px top 5px / 6px 6px no-repeat,
+    var(--rivet) left 5px bottom 5px / 6px 6px no-repeat,
+    var(--rivet) right 5px bottom 5px / 6px 6px no-repeat,
+    radial-gradient(ellipse at top left, #ffd79640, transparent 72%),
+    var(--brushed),
+    linear-gradient(173deg, #69492c, #392613 55%, #291b0f);
   box-shadow:
-    inset 1px 1px 0 rgb(0 0 0 / 0.75),
-    inset -1px -1px 0 rgb(255 226 170 / 0.16),
-    0 0 0 1px #0d0905,
-    var(--cast),
-    0 0 0 1px rgb(255 214 150 / 0.4),
-    0 0 26px 2px rgb(var(--lamp) / 0.2);
+    inset 0 0 0 2px #221306,
+    inset 0 0 0 3px #c1955073,
+    inset 0 1px 16px #0008,
+    var(--cast);
+  color: #f6d59d;
+  font-size: clamp(22px, 2vw, 32px);
+  gap: 0;
+  padding: 10px 0;
+  width: 88%;
+  justify-content: center;
+}
+.lobby-plaque[data-choice] .lobby-title {
+  border-left: 1px solid #ecbf754d;
+  padding: 4px 0 4px 5%;
+  margin-left: 5%;
+}
+.lobby-plaque[data-story] {
+  width: max(81%, 288px);
+  padding: 7px 0;
+}
+.lobby-plaque:is(:hover, :focus-visible) {
+  filter: brightness(1.23) drop-shadow(0 0 9px #f6b6593d);
+}
+.lobby-plaque:active {
+  filter: brightness(0.95);
+}
+.lobby-years {
+  margin-left: auto;
+  color: #d7b880;
+  font-size: 0.68em;
+  letter-spacing: 0.095em;
 }
 
 .lobby-medal {
   display: block;
-  width: 60px;
-  height: 60px;
+  width: clamp(44px, 4vw, 68px);
+  height: auto;
+  flex: none;
   filter: drop-shadow(1px 2px 2px rgb(0 0 0 / 0.75));
 }
 
@@ -230,76 +272,85 @@
   fill: #ff9a4c;
 }
 
-.lobby-words {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding-top: 4px;
+.lobby-plaque[data-story] .lobby-medal {
+  width: clamp(37px, 3.3vw, 58px);
 }
 
-.lobby-title {
-  font: 400 25px/1.1 var(--display);
-  letter-spacing: 0.02em;
-  background: linear-gradient(172deg, #f8e6b4 0%, #dcb86f 40%, #a77c3a 72%, #d2ac64 100%);
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0.5px 1.2px 0.4px rgb(0 0 0 / 0.9));
+/* The button's origin is the projected spot. Its caption switches sides near the shelf. */
+.lobby-light {
+  --lead: clamp(42px, 5vw, 90px);
+  --delay: 0.4s;
+  --rise: calc(0.61 * var(--lead));
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: calc(-100% - var(--lead)) calc(-50% - var(--rise));
+  border: 1px solid var(--brass-lit);
+  outline: 1px solid #c7945166;
+  outline-offset: -4px;
+  background: var(--brushed), linear-gradient(160deg, #583f25, #231609 85%);
+  box-shadow: var(--cast-near);
+  color: #ffe6b8;
+  font: italic 400 clamp(16px, 1.28vw, 22px)/1.2 var(--reading);
+  padding: 6px 19px;
+  cursor: pointer;
+  text-shadow: 0 1px 2px black;
+  white-space: nowrap;
 }
-
-.lobby-years {
-  margin-top: 8px;
-  font: 400 10.5px/1 var(--display);
-  letter-spacing: 0.26em;
-  color: #b8955a;
-  text-shadow: 0.5px 1px 0 rgb(0 0 0 / 0.8);
+.lobby-light.is-right {
+  translate: var(--lead) calc(-50% - var(--rise));
 }
-
-.lobby-blurb {
-  margin-top: 12px;
-  font: italic 400 14.5px/1.5 var(--reading);
-  color: rgb(232 220 197 / 0.8);
-  text-wrap: pretty;
-  text-shadow: 0.5px 1px 1px rgb(0 0 0 / 0.6);
-}
-
-/* The ember's socket: a small bore ringed in brass, dark until the plaque is lit. */
-.lobby-ember {
-  position: relative;
-  width: 12px;
-  height: 12px;
-  margin-top: 9px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #2a1c10, #070403 70%);
-  box-shadow:
-    0 0 0 1.5px #6a4e24,
-    0 0 0 2.5px #150d06,
-    0.5px 0.5px 0 2.5px rgb(255 226 170 / 0.12),
-    inset 1px 1.5px 2px rgb(0 0 0 / 0.9);
-}
-
-.lobby-ember::after {
+.lobby-light::before,
+.lobby-light::after {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 50%;
+  left: 100%;
+}
+.lobby-light::before {
+  height: 1px;
+  transform-origin: left;
+  rotate: 31.4deg;
+  width: calc(1.17 * var(--lead));
+  background: #f4ce83;
+  box-shadow: 0 1px 2px #1e1009;
+}
+.lobby-light::after {
+  top: calc(50% + var(--rise));
+  left: calc(100% + var(--lead) + 1px);
+  translate: -50% -50%;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #ffe19a;
   border-radius: 50%;
-  background: radial-gradient(circle at 42% 38%, #fff1d0 0, #ffb266 22%, #e8662c 55%, #8a2c0e);
+  background: radial-gradient(circle, #fff8cf 0 12%, #ffe086 19%, #ffb73580 40%, #ffb73520 68%);
   box-shadow:
-    0 0 9px 3px rgb(232 102 44 / 0.55),
-    0 0 22px 7px rgb(232 102 44 / 0.2);
-  opacity: 0;
-  transition: opacity 0.35s;
+    0 0 16px #ffd06399,
+    inset 0 0 6px #ffb634a6;
+}
+.lobby-light.is-right::before {
+  rotate: 148.6deg;
+  left: 0;
+}
+.lobby-light.is-right::after {
+  left: calc(-1 * var(--lead) - 1px);
+}
+.lobby-light:hover {
+  filter: brightness(1.2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lobby-light::after {
+    animation: lobby-beacon 3.8s ease-in-out infinite alternate;
+  }
+}
+@keyframes lobby-beacon {
+  to {
+    box-shadow:
+      0 0 30px 6px #ffc848aa,
+      inset 0 0 10px #ffbe50cc;
+  }
 }
 
-.lobby-plaque:is(:hover, :focus-visible) .lobby-ember::after {
-  opacity: 1;
-}
-
-/* Begin, engraved at the plaque's foot as the card's Sources are, brightening as the plaque is
-   lit, and More, engraved the same way below the shelf between gilt hairlines while plaques wait
-   under its faded foot. More is for the pointer: pressed, it brings the next plaque up; the
-   keyboard reaches each plaque by Tab. */
-.lobby-begin,
 .lobby-more {
   display: flex;
   align-items: baseline;
@@ -312,18 +363,6 @@
   transition: color 0.35s;
 }
 
-.lobby-begin {
-  grid-column: 2 / -1;
-  justify-self: end;
-  margin-top: 12px;
-}
-
-.lobby-begin-hand {
-  font-size: 15px;
-  letter-spacing: 0;
-}
-
-.lobby-plaque:is(:hover, :focus-visible) .lobby-begin,
 .lobby-more:hover {
   color: var(--brass-hi);
 }
@@ -373,42 +412,36 @@
   pointer-events: auto;
 }
 
-/* Windows shorter than the column at its full height draw it closer: the heading nearer the
-   mark, and less brass around each plaque's lettering, which keeps its size. */
-@media (max-height: 899px) {
+@media (max-height: 750px) {
   .lobby-column {
-    --top: 128px;
+    --top: clamp(106px, 50dvh - 184px, 165px);
   }
-
-  .lobby-rule {
-    margin-top: 10px;
+  .lobby-question {
+    font-size: clamp(27px, 2.8vw, 35px);
+    margin-bottom: 32px;
   }
-
-  .lobby-shelf {
-    padding-top: 12px;
+  .lobby-plaque + .lobby-head {
+    margin-top: 40px;
   }
-
-  .lobby-plaque {
-    padding-block: 13px 14px;
+  .lobby-head {
+    margin-bottom: 8px;
   }
-
-  .lobby-plaque + .lobby-plaque {
-    margin-top: 10px;
+  .lobby-plaque[data-choice] {
+    padding: 7px 0;
   }
-
-  .lobby-blurb {
-    margin-top: 8px;
-    line-height: 1.42;
+  .lobby-medal {
+    max-width: 46px;
   }
-
-  .lobby-begin {
-    margin-top: 6px;
+  .lobby-plaque[data-story] .lobby-medal {
+    max-width: 40px;
   }
 }
 
-.lobby-credits {
+.lobby-links {
   --delay: 0.3s;
 
+  display: flex;
+  column-gap: 28px;
   position: absolute;
   top: 34px;
   right: 42px;
@@ -421,7 +454,27 @@
   text-shadow: 0.5px 1px 0 rgb(0 0 0 / 0.85);
 }
 
-.lobby-credits:hover {
+/* The sound knob sits between the reading links and Credits. */
+.lobby-links > :last-child {
+  margin-left: calc(34px + 2 * 39px - 28px - 0.3em);
+}
+@media (max-width: 950px) {
+  .lobby-links {
+    display: grid;
+    row-gap: 14px;
+  }
+  .lobby-links .lobby-energy {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: end;
+  }
+}
+.lobby-links a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.lobby-links a:hover {
   color: var(--brass-hi);
 }
 

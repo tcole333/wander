@@ -41,6 +41,34 @@ function card(reachChanged?: () => void) {
 }
 
 describe('the card', () => {
+  it('opens on whole sentences and lets the reader unfold the text and image', () => {
+    const { beatCard, element, words } = card();
+    beatCard.update(onBeat(2));
+    const more = byClass(element, 'wu-read');
+    const figure = byClass(element, 'wu-figure');
+    const lead = words('wu-lead');
+    expect(lead).toMatch(/liquid fire”.$/);
+    expect(words('wu-text')).toMatch(/^At about seven/);
+    expect(words('wu-text').length).toBeGreaterThan(lead.length);
+    expect(figure.hidden).toBe(true);
+    more.dispatchEvent(new CustomEvent('click', { detail: 0 }));
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(figure.hidden).toBe(false);
+    beatCard.update(onBeat(3));
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(figure.hidden).toBe(true);
+  });
+
+  it('links to the current beat in the illustrated article as the walk moves', () => {
+    const { beatCard, element } = card();
+    for (const i of [0, 2, 1]) {
+      beatCard.update(onBeat(i));
+      expect(byClass(element, 'wu-article-link').href).toBe(
+        `/stories/tambora/#${story.beats[i]!.id}`,
+      );
+    }
+  });
+
   it('reaches to its right edge where it stands open', () => {
     expect(card().beatCard.reach()).toBe(480);
   });

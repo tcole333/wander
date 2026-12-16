@@ -1,6 +1,6 @@
 // Every plaque in the lobby stays within reach, in the production build (dist/ under vite preview)
-// on the fixture's data server, whose release names its event index, so All of History's plaque
-// stands last. Where the plaques outrun a short window, their shelf scrolls within itself with
+// on the fixture's data server, whose release names its event index, so Explore’s plaque
+// stands first. Where the plaques outrun a short window, their shelf scrolls within itself with
 // More below it: the wheel over the shelf and More each bring the last plaque fully into view,
 // after which More hides, and Tab reaches every plaque, each fully in view as it takes focus. Where they fit, as at
 // 1440x800, whether the page opens there or the window grows to it, every plaque stands in view
@@ -13,7 +13,7 @@ import { DATA_URL, PREVIEW_URL } from './servers';
 const TIMEOUT = 90_000;
 const expect = playwrightExpect.configure({ timeout: TIMEOUT });
 /** The plaques, in the column's order, by their data-story or data-choice. */
-const PLAQUES = ['tambora', 'magellan', 'explore'];
+const PLAQUES = ['explore', 'tambora', 'magellan'];
 
 function plaque(page: Page, id: string): Locator {
   return page.locator(`.lobby-plaque:is([data-story="${id}"], [data-choice="${id}"])`);
@@ -57,7 +57,7 @@ function focusedPlaque(page: Page): Promise<string | null> {
 }
 
 test.describe('on a short window', () => {
-  test.use({ viewport: { width: 1024, height: 640 } });
+  test.use({ viewport: { width: 1024, height: 375 } });
 
   test('the wheel, More and Tab reach every plaque, and all fit once it grows', async ({
     page,
@@ -110,6 +110,25 @@ test.describe('on a window the plaques fit', () => {
     const errors = await openLobby(page);
     for (const id of PLAQUES) await expect(plaque(page, id)).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.lobby-more')).toHaveCSS('opacity', '0');
+    await expect(page.locator('.lobby-question')).toHaveText('What happens when the sea returns?');
+    const light = page.locator('.lobby-light');
+    await expect(light).toHaveText('Lisbon · 1755');
+    await expect(light).toBeInViewport();
+    await page.setViewportSize({ width: 1024, height: 640 });
+    for (const id of PLAQUES) await expect(plaque(page, id)).toBeInViewport({ ratio: 1 });
+    await expect(light).toBeInViewport();
+    // The globe pauses under the pointer. Aim at the moving light directly,
+    // since a locator waits for a stable target before moving the mouse.
+    await expect
+      .poll(async () => {
+        const box = await light.boundingBox();
+        if (!box) return false;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        return light.evaluate((button) => button.matches(':hover'));
+      })
+      .toBe(true);
+    await light.click();
+    await expect(page.locator('.xl-plate.is-pinned .xl-name')).toContainText('Lisbon');
     expect(await errors()).toEqual([]);
   });
 });

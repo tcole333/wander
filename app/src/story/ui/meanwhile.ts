@@ -1,8 +1,8 @@
 // Meanwhile, at the top right: what else is happening, on vellum slips in a dark cast-brass panel.
 // Each entry has an engraved compass rose whose needle points from the view's center toward it
 // (turned with the view's heading, so it points the way to look on screen), and the compass point
-// it lies at. Choosing one flies there. A small brass knob at the heading folds the slips away
-// (fold.ts), and the panel keeps its heading.
+// it lies at. Choosing one flies there. Elsewhere shows them only on request, closing
+// on a choice, Escape or moving on to another control.
 //
 // MeanwhileList is the panel, given its entries and what choosing one does. A story's panel
 // (MeanwhilePanel) lists the current beat's entries, or once the visitor has scrubbed story time
@@ -14,7 +14,6 @@ import { arcKm, type ViewState } from '../../view/viewState';
 import type { Meanwhile, MeanwhileEntry, Walk, WalkState } from '../contract';
 import { scrubbedEntries } from '../meanwhile';
 import { el, onPress, svg } from './dom';
-import { Fold } from './fold';
 import { bearingDeg, compassPoint, curlyQuotes } from './format';
 
 /** The width a Meanwhile flight lands at, km. */
@@ -40,27 +39,47 @@ export interface MeanwhileListOptions {
 }
 
 export class MeanwhileList {
-  readonly element = el('aside', 'wu-meanwhile wu-brass');
+  readonly element = el('aside', 'wu-meanwhile');
   readonly #choose: (entry: MeanwhileEntry) => void;
   readonly #heir: () => HTMLElement | null;
-  readonly #list = el('ul', 'wu-mw-list');
+  readonly #toggle = el('button', 'wu-mw-head', 'Elsewhere');
+  readonly #list = el('ul', 'wu-mw-list wu-brass');
   #rows: Row[] = [];
 
   /** `choose` flies to the entry chosen. */
   constructor(choose: (entry: MeanwhileEntry) => void, { heir }: MeanwhileListOptions = {}) {
     this.#choose = choose;
     this.#heir = heir ?? (() => null);
-    const fold = new Fold({
-      id: 'meanwhile',
-      name: 'Meanwhile',
-      panel: this.element,
-      content: [this.#list],
+    this.#toggle.type = 'button';
+    this.#list.id = 'wu-elsewhere';
+    this.#toggle.setAttribute('aria-controls', this.#list.id);
+    this.#toggle.addEventListener('click', () => {
+      this.#toggle.focus({ preventScroll: true });
+      this.#expand(Boolean(this.#list.hidden));
     });
-    this.element.append(
-      el('h2', 'wu-mw-head', 'Meanwhile, elsewhere —'),
-      fold.control,
-      fold.region,
-    );
+    this.element.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || this.#list.hidden) return;
+      event.preventDefault();
+      this.#toggle.focus({ preventScroll: true });
+      this.#expand(false);
+    });
+    this.element.addEventListener('focusout', (event) => {
+      if (event.relatedTarget instanceof Node && this.element.contains(event.relatedTarget)) return;
+      // Replacing the list may refocus an entry in the same turn.
+      queueMicrotask(() => {
+        if (!this.element.contains(document.activeElement)) this.#expand(false);
+      });
+    });
+    // Keep pointer focus within the disclosure until click, including in browsers that
+    // normally leave buttons unfocused after a press.
+    this.#list.addEventListener('mousedown', (event) => event.preventDefault());
+    this.#expand(false);
+    this.element.append(this.#toggle, this.#list);
+  }
+
+  #expand(open: boolean): void {
+    this.#list.hidden = !open;
+    this.#toggle.setAttribute('aria-expanded', String(open));
   }
 
   /** Lists `entries`, fading them in; with none, the panel hides. */
@@ -68,6 +87,10 @@ export class MeanwhileList {
     const held = this.element.ownerDocument.activeElement;
     const at = this.#rows.findIndex((row) => row.button === held);
     const kept = this.#rows[at]?.entry;
+    if (!entries.length) {
+      this.#expand(false);
+      if (held === this.#toggle) this.#heir()?.focus({ preventScroll: true });
+    }
     this.element.hidden = entries.length === 0;
     this.#rows = entries.map((entry) => {
       const needle = svg('g', { class: 'wu-needle-g' });
@@ -78,9 +101,6 @@ export class MeanwhileList {
       return { entry, button, needle, compass, point, drawn: '' };
     });
     this.#list.replaceChildren(...this.#rows.map((row) => this.#item(row)));
-    this.element.classList.remove('is-fresh');
-    void this.element.offsetWidth;
-    this.element.classList.add('is-fresh');
     if (kept) this.#keepFocus(kept, at);
   }
 
@@ -95,6 +115,7 @@ export class MeanwhileList {
 
   /** Turns each entry's needle toward it from the center of `view`. */
   update(view: ViewState): void {
+    if (this.#list.hidden) return;
     for (const row of this.#rows) {
       const [lon, lat] = row.entry.at;
       const here = arcKm(view, { ...view, lon, lat }) < view.viewKm * HERE_SHARE;
@@ -112,7 +133,11 @@ export class MeanwhileList {
     const item = el('li');
     choose.type = 'button';
     choose.title = `Source: ${entry.source.title}`;
-    onPress(choose, () => this.#choose(entry));
+    onPress(choose, (event) => {
+      if (event.detail === 0) this.#toggle.focus({ preventScroll: true });
+      this.#expand(false);
+      this.#choose(entry);
+    });
     const words = el('span', 'wu-mw-words');
     words.append(
       el('span', 'wu-mw-label', curlyQuotes(entry.label)),
@@ -131,10 +156,19 @@ export class MeanwhilePanel {
   readonly #meanwhile: Meanwhile;
   /** The entries shown, by label, to tell when they change. */
   #shown: string | null = null;
+  #visit: MeanwhileEntry | null = null;
+
+  get visit(): MeanwhileEntry | null {
+    return this.#visit;
+  }
 
   constructor(walk: Walk, meanwhile: Meanwhile) {
     this.#meanwhile = meanwhile;
-    this.#list = new MeanwhileList((entry) => walk.flyTo(entry.at, ARRIVE_KM));
+    this.#list = new MeanwhileList((entry) => {
+      this.#visit = entry;
+      walk.scrub(entry.day);
+      walk.flyTo(entry.at, ARRIVE_KM);
+    });
   }
 
   get element(): HTMLElement {
@@ -142,6 +176,7 @@ export class MeanwhilePanel {
   }
 
   update(state: WalkState, view: ViewState): void {
+    if (state.mode !== 'breakout' || this.#visit?.day !== state.day) this.#visit = null;
     const entries = this.#entries(state);
     const shown = entries.map((entry) => entry.label).join('\n');
     if (shown !== this.#shown) {

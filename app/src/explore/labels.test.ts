@@ -5,10 +5,18 @@ import { tunables } from '../config/tunables';
 import type { EventDescription } from '../events/describe';
 import type { EventMark } from '../events/query';
 import type { PlacedMark } from '../marks/marks';
+import { recordPage } from '../notebook/eventRecord';
 import { dayFromHistorical } from '../story/dates';
+import { el } from '../story/ui/dom';
 import { byClass, fake, stubDocument, type FakeDocument, type FakeElement } from '../test/fakeDom';
 import type { EventLabel, FocalEvent } from './exploreEvents';
-import { CLICK_PX, ExploreLabels, nearestToward, type LabelEvents } from './labels';
+import {
+  CLICK_PX,
+  ExploreLabels,
+  nearestToward,
+  type LabelEvents,
+  type LabelsParts,
+} from './labels';
 import { openings } from './openings';
 
 const VIEW = { width: 1440, height: 900 };
@@ -57,6 +65,7 @@ function fakeEvents(shown: OnScreen[]) {
     focal: null as FocalEvent | null,
     focalNow: true as boolean,
     hovered: null as string | null,
+    category: () => 'battle',
     focused: [] as (FocalEvent | null)[],
     placed: (): PlacedMark[] => shown.map(({ id, x, y }) => ({ id, x, y, rPx: 8, alpha: 1 })),
     event(id: string) {
@@ -113,13 +122,14 @@ let document: FakeDocument;
 /** The window, which hears what bubbles past the canvas. */
 let win: EventTarget;
 
-function setup(shown = SHOWN, panels: Element[] = []) {
+function setup(shown = SHOWN, panels: Element[] = [], notes?: LabelsParts['notes']) {
   const events = fakeEvents(shown);
   const canvas = fake(document.createElement('canvas') as unknown as Element);
   const labels = new ExploreLabels({
     events,
     canvas: canvas as unknown as HTMLElement,
     openings,
+    notes,
     panels: () => panels,
     view: () => VIEW,
   });
@@ -382,6 +392,22 @@ describe('Explore’s labels', () => {
     expect(hovered.getAttribute('data-side')).not.toBe('right');
   });
 
+  it('move the pin to leave an arriving event in reach, staying there if it leaves', () => {
+    const marks = [SHOWN[0]!];
+    const { labels, root, click } = setup(marks);
+    labels.land(null);
+    click(700, 400);
+    labels.update(0);
+    const plate = plate$(root, true);
+    expect(plate.getAttribute('data-side')).toBe('right');
+    marks.push({ id: 'Q12', x: 785, y: 400, label: 'Treaty' });
+    labels.update(16);
+    expect(plate.getAttribute('data-side')).toBe('left');
+    marks.pop();
+    labels.update(32);
+    expect(plate.getAttribute('data-side')).toBe('left');
+  });
+
   it('keep plates clear of the panels', () => {
     const ruler = {
       getBoundingClientRect: () => ({ left: 0, right: 1440, top: 410, bottom: 900 }),
@@ -626,6 +652,83 @@ describe('Explore’s labels', () => {
     const option = (list.children as FakeElement[]).find((o) => o.id === 'xl-Q743046');
     expect(option?.textContent).toBe('Russo-Turkish Wars, 18 June 1815');
     expect(list.getAttribute('aria-activedescendant')).toBe('xl-Q743046');
+  });
+
+  it('reads ordinary marks on deliberate selection, even with a late description', () => {
+    const ordinary = { id: 'Q10', x: 508, y: 342, label: '', undescribed: true };
+    const title = el('h1');
+    const turns: { qid: number; from: number | null; resolve: () => boolean }[] = [];
+    const { labels, click, root, pointer, list, key } = setup(
+      [SHOWN[0]!, ordinary, SHOWN[3]!],
+      [],
+      {
+        reading: () => true,
+        scene: () => undefined,
+        hit: () => false,
+        clear: () => {},
+        open: () => {},
+        showing: (qid) => turns.at(-1)?.qid === qid,
+        select: (entry) => {
+          if (entry.kind !== 'index') throw new Error('Expected an index record');
+          const resolve = recordPage(el('article'), title, entry);
+          turns.push({ qid: entry.qid, from: labels.pinned, resolve });
+        },
+      },
+    );
+    labels.land(null);
+    labels.pinEvent(48314, { t0: DAY, t1: DAY });
+    pointer('pointermove', 508, 342);
+    labels.update(0);
+    labels.update(2000);
+    expect(turns).toHaveLength(0);
+    click(508, 342);
+    click(508, 342);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.from).toBe(48314);
+    expect(turns[0]?.resolve()).toBe(false);
+    expect(title.textContent).toBe('Wikidata Q10');
+    ordinary.label = 'Congress of Vienna';
+    ordinary.undescribed = false;
+    labels.update(2016);
+    expect(turns[0]?.resolve()).toBe(true);
+    expect(title.textContent).toBe('Congress of Vienna');
+    expect(shown(plate$(root, true))).toBe(false);
+    list.dispatchEvent(new Event('focus'));
+    key(list, 'ArrowUp');
+    expect(turns).toHaveLength(1);
+    key(list, 'Enter');
+    expect(turns[1]?.from).toBe(10);
+    expect(turns[1]?.resolve()).toBe(true);
+    expect(title.textContent).toBe('Year Without a Summer');
+  });
+
+  it('turns an open notebook before moving the pin, so Back remembers the original seal', () => {
+    const turns: [string, number | null][] = [];
+    const { labels, click, root } = setup(
+      [...SHOWN, { id: 'Q920107', label: 'Wavre', x: 500, y: 400 }],
+      [],
+      {
+        reading: () => true,
+        scene: () => undefined,
+        hit: () => false,
+        clear: () => {},
+        open: () => {},
+        showing: (qid) => qid === 920107,
+        select: (note) => {
+          if (note.kind !== 'index') turns.push([note.id, labels.pinned]);
+        },
+      },
+    );
+    labels.land({ qid: 'Q48314' });
+    click(500, 400);
+    labels.update(0);
+    expect(turns).toEqual([['wavre', 48314]]);
+    expect(labels.pinned).toBe(920107);
+    expect(shown(plate$(root, true))).toBe(false);
+    click(640, 380);
+    labels.update(16);
+    expect(shown(plate$(root, true))).toBe(true);
+    expect(turns).toHaveLength(1);
   });
 
   it('stop picking once Explore leaves, the plates going', () => {

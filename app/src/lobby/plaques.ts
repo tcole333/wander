@@ -1,39 +1,29 @@
-// The lobby's DOM (lobby.css): the Credits link engraved at
-// the top right, and at the left a column with a heading and the stories' plaques in dark cast
-// brass: an engraved medallion (Tambora's volcano, Magellan's ship), the title, the years
-// and the blurb, a Begin line at its foot, and an ember that wakes in its socket when the plaque
-// is hovered or focused. Where Explore stands, its plaque comes last, an armillary sphere on
-// its medallion, with its title and years and no blurb. The plaque is a button, so Tab reaches it
-// and Enter or Space chooses it. The plaques stand on a shelf that scrolls within itself where
-// they outrun the window, and while any wait below its foot, More is engraved there. The column
-// fades in as the opening ends and slides away once the plaque is chosen.
+// A question and its light on the globe share one destination. Guided stories sit below
+// them on a shelf that scrolls in short windows.
 import '@fontsource/libre-baskerville/400.css';
 import '@fontsource/source-serif-4/400.css';
 import '@fontsource/source-serif-4/400-italic.css';
 import '../story/ui/tokens.css';
 import '../story/ui/walkUi.css';
 import './lobby.css';
-import { EXPLORE_TITLE, EXPLORE_YEARS } from '../explore/copy';
+import { eventViewOf, project } from '../events/view';
+import type { Opening } from '../explore/openings';
+import type { FrameContext } from '../scene/frameContext';
+import { invitation } from './invitations';
+import { EXPLORE_TITLE } from '../explore/copy';
+import { withLocalData } from '../page/dataOrigin';
 import { creditsLink } from '../page/creditsPanel';
+import { articlePath } from '../story/articlePath';
 import type { Story } from '../story/story';
 import { el, svg } from '../story/ui/dom';
 import { yearsLabel } from '../story/ui/format';
 import type { Choice } from '../walk/mode';
-
-/** What a plaque shows: its medallion's engraving, title, years and blurb. */
-interface PlaqueFace {
-  medal: string;
-  title: string;
-  years: string;
-  blurb?: string;
-}
 
 export class Plaques {
   /** The lobby's layer, over the canvas as the walk's UI is. */
   readonly element = el('div', 'wu lobby');
   readonly #column = el('nav', 'lobby-column');
   readonly #shelf = el('div', 'lobby-shelf');
-  readonly #credits = creditsLink('lobby-credits');
   /**
    * The plaques' sizes, which fonts may change. The shelf's own size follows the band `#edges`
    * keeps, so observing it would resize it inside its own notification.
@@ -42,46 +32,103 @@ export class Plaques {
   readonly #listeners = new AbortController();
   #chosen: HTMLButtonElement | undefined;
 
-  /**
-   * The plaques in story order, and Explore's last if `explore`; choosing one passes it to
-   * `onChoose`.
-   */
-  constructor(stories: readonly Story[], onChoose: (choice: Choice) => void, explore = false) {
-    this.#column.setAttribute('aria-label', 'Stories');
-    const rule = el('div', 'lobby-rule');
+  readonly #question = el('h2', 'lobby-question');
+  readonly #light = el('button', 'lobby-light');
+  #opening?: Opening;
+
+  constructor(stories: readonly Story[], onChoose: (choice: Choice) => void, opening?: Opening) {
+    this.#column.setAttribute('aria-label', 'Explore and guided stories');
     const more = el('span', 'lobby-more', 'More');
     more.setAttribute('aria-hidden', 'true');
     more.append(el('span', 'lobby-more-chevron'));
     more.addEventListener('click', () => this.#bringUp());
-    this.#column.append(el('h2', 'lobby-head', 'Choose a story'), rule, this.#shelf, more);
+    this.#column.append(this.#shelf, more);
     const { signal } = this.#listeners;
     this.#shelf.addEventListener('scroll', () => this.#edges(), { passive: true, signal });
     addEventListener('resize', () => this.#edges(), { signal });
-    const add = (face: PlaqueFace, choice: Choice) => {
-      const button = plaque(face, () => {
+
+    const add = (medal: string, title: string, choice: () => Choice) => {
+      const button = el('button', 'lobby-plaque');
+      button.type = 'button';
+      button.append(medallion(medal), el('span', 'lobby-title', title));
+      button.addEventListener('click', () => {
         this.#chosen = button;
-        onChoose(choice);
+        onChoose(choice());
       });
-      if (choice.kind === 'story') button.dataset.story = choice.story.id;
-      else button.dataset.choice = choice.kind;
       this.#chosen ??= button;
       this.#shelf.append(button);
       this.#resized.observe(button);
+      return button;
     };
+    if (opening) {
+      this.#shelf.append(this.#question);
+      this.#resized.observe(this.#question);
+      const explore = add('explore', EXPLORE_TITLE, () => ({
+        kind: 'explore',
+        opening: this.#opening?.qid,
+      }));
+      explore.dataset.choice = 'explore';
+      explore.classList.add('wu-lit');
+      explore.setAttribute('aria-describedby', 'lobby-question lobby-destination');
+      this.#question.id = 'lobby-question';
+      this.#light.type = 'button';
+      this.#light.tabIndex = -1;
+      this.#light.id = 'lobby-destination';
+      this.#light.hidden = true;
+      this.#light.addEventListener('click', () => explore.click());
+      this.element.append(this.#light);
+      this.invite(opening);
+    }
+    this.#shelf.append(el('h2', 'lobby-head', 'Guided stories'));
     for (const story of stories) {
-      const face = {
-        medal: story.id,
-        title: story.title,
-        years: yearsLabel(story.beats),
-        blurb: story.blurb,
-      };
-      add(face, { kind: 'story', story });
+      const button = add(story.id, story.title, () => ({ kind: 'story', story }));
+      button.dataset.story = story.id;
+      button.append(el('span', 'lobby-years', yearsLabel(story.beats)));
+      button.title = story.blurb;
     }
-    if (explore) {
-      add({ medal: 'explore', title: EXPLORE_TITLE, years: EXPLORE_YEARS }, { kind: 'explore' });
-    }
-    this.element.append(this.#column, this.#credits);
+    const links = el('nav', 'lobby-links');
+    links.setAttribute('aria-label', 'Reading and credits');
+    const reading = el('a', undefined, 'Illustrated stories');
+    reading.href = articlePath();
+    const energy = el('a', 'lobby-energy', 'Energy & Power');
+    energy.href = withLocalData('/energy/', location);
+    links.append(energy, reading, creditsLink('lobby-credits'));
+    this.element.append(this.#column, links);
     this.element.inert = true;
+  }
+
+  invite(opening: Opening): void {
+    this.#opening = opening;
+    const { question, caption } = invitation(opening);
+    this.#question.textContent = question;
+    this.#light.textContent = caption;
+  }
+
+  /** Keep the label off the shelf and hide the light when its place goes round the limb. */
+  place(frame: FrameContext, reach: number): void {
+    if (!this.#opening || !frame.cam) return;
+    const point = project(eventViewOf(frame), ...this.#opening.at);
+    const { width, height } = frame.viewport;
+    if (
+      !point ||
+      point.facing < 0.1 ||
+      point.y < 100 ||
+      point.y > height - 24 ||
+      point.x < reach + 24 ||
+      point.x > width - 20
+    ) {
+      this.#light.hidden = true;
+      return;
+    }
+    const { x, y } = point;
+    this.#light.hidden = false;
+    this.#light.classList.toggle('is-right', x < reach + 270);
+    this.#light.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  }
+
+  /** Hold the rotation while the pointer settles on the moving invitation. */
+  get pointing(): boolean {
+    return !!this.#opening && this.#light.matches(':hover');
   }
 
   /** How far right the column reaches where it stands, in CSS px (its slide aside). */
@@ -145,23 +192,6 @@ export class Plaques {
     const rise = next.getBoundingClientRect().top - box.top - parseFloat(scrollPaddingTop);
     shelf.scrollTo({ top: shelf.scrollTop + rise });
   }
-}
-
-function plaque(face: PlaqueFace, choose: () => void): HTMLButtonElement {
-  const button = el('button', 'lobby-plaque wu-brass wu-lit');
-  button.type = 'button';
-  button.addEventListener('click', choose);
-  const words = el('span', 'lobby-words');
-  words.append(el('span', 'lobby-title', face.title), el('span', 'lobby-years', face.years));
-  if (face.blurb !== undefined) words.append(el('span', 'lobby-blurb', face.blurb));
-  const ember = el('span', 'lobby-ember');
-  ember.setAttribute('aria-hidden', 'true');
-  const begin = el('span', 'lobby-begin', 'Begin');
-  const hand = el('span', 'lobby-begin-hand', '☞');
-  hand.setAttribute('aria-hidden', 'true');
-  begin.append(hand);
-  button.append(medallion(face.medal), words, ember, begin);
-  return button;
 }
 
 /**
