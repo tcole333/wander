@@ -117,8 +117,16 @@ test.describe('on a window the plaques fit', () => {
     await page.setViewportSize({ width: 1024, height: 640 });
     for (const id of PLAQUES) await expect(plaque(page, id)).toBeInViewport({ ratio: 1 });
     await expect(light).toBeInViewport();
-    // Stop the room's idle turn while the pointer takes aim.
-    await page.keyboard.press('Shift');
+    // The globe pauses under the pointer. Aim at the moving light directly,
+    // since a locator waits for a stable target before moving the mouse.
+    await expect
+      .poll(async () => {
+        const box = await light.boundingBox();
+        if (!box) return false;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        return light.evaluate((button) => button.matches(':hover'));
+      })
+      .toBe(true);
     await light.click();
     await expect(page.locator('.xl-plate.is-pinned .xl-name')).toContainText('Lisbon');
     expect(await errors()).toEqual([]);
