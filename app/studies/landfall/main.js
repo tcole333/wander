@@ -5,9 +5,9 @@ import { DATA_SERVERS } from '/src/page/dataOrigin.ts';
 import { HISTORICAL } from '/src/story/dates.ts';
 import { readerTabs, showPrint } from '/src/notebook/shelfPage.ts';
 import { bookIcon } from '/src/notebook/notebook.ts';
-import { chapters, home, library, titles } from './leaves.js';
-import { mapInk } from './map.js';
-import './leaf.css';
+import { chapters, home, library, titles } from '../../energy/leaves.js';
+import { mapInk } from '../../energy/map.js';
+import '../../energy/leaf.css';
 
 // Local study. The clock, camera, lamp, binding, event selection and geography
 // are normal Explore. This inserts an alternative opening into its Contents.

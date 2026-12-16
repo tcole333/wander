@@ -6,10 +6,10 @@ import { HISTORICAL } from '/src/story/dates.ts';
 import { bookIcon } from '/src/notebook/notebook.ts';
 import { showPrint } from '/src/notebook/shelfPage.ts';
 import { loadJson } from '/src/ground/data.ts';
-import { pages, themes, entry, eventNotes } from './guide.js';
+import { pages, themes, entry, eventNotes } from '../../energy/guide.js';
 import { field } from './field.js';
-import '../landfall/leaf.css';
-import './energy.css';
+import '../../energy/leaf.css';
+import '../../energy/energy.css';
 
 const prelude = document.getElementById('prelude');
 function el(tag, cls, text) {

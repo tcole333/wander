@@ -1,16 +1,17 @@
 /* global window, document, innerWidth, innerHeight, matchMedia, MutationObserver */
 import { bootWalk } from '/src/walk/boot.ts';
 import { stories } from '/src/story/catalog.ts';
-import { DATA_SERVERS } from '/src/page/dataOrigin.ts';
+import { withLocalData } from '/src/page/dataOrigin.ts';
+import { readRelease } from '/src/page/readRelease.ts';
 import { HISTORICAL } from '/src/story/dates.ts';
 import { bookIcon } from '/src/notebook/notebook.ts';
 import { showPrint } from '/src/notebook/shelfPage.ts';
 import { loadJson } from '/src/ground/data.ts';
-import { pages, themes, entry, eventNotes } from '../energy/guide.js';
-import { library } from '../landfall/leaves.js';
+import { pages, themes, entry, eventNotes } from './guide.js';
+import { library } from './leaves.js';
 import { field } from './field.js';
-import '../landfall/leaf.css';
-import '../energy/energy.css';
+import './leaf.css';
+import './energy.css';
 import './power.css';
 import { widths, fieldEntry, scaleOf, toKm } from './lens.js';
 
@@ -47,23 +48,27 @@ const destinations = {
   mexico: [-99.14, 19.43, 4000, 1938],
 };
 const url = new URL(window.location.href);
-const start = [...(destinations[url.searchParams.get('at')] ?? destinations.ekofisk)];
+const place = url.searchParams.get('at');
+const start = [
+  ...(Object.hasOwn(destinations, place) ? destinations[place] : destinations.ekofisk),
+];
 if (Object.hasOwn(widths, url.searchParams.get('zoom')))
   start[2] = widths[url.searchParams.get('zoom')];
 const initial = !url.searchParams.has('plain');
 async function boot() {
-  const release = await fetch(DATA_SERVERS.global + '/release.json').then((r) => {
-    if (!r.ok) throw Error(r.statusText);
-    return r.json();
-  });
-  const catalog = loadJson(
-    release.dataHost + '/' + release.oil.key,
-    new AbortController().signal,
-  ).catch(() => null);
+  const release = await readRelease();
+  const catalog = release.oil
+    ? loadJson(release.dataHost + '/' + release.oil.key, new AbortController().signal).catch(
+        () => null,
+      )
+    : null;
   const app = await bootWalk(document.body, release, {
     story: 'explore',
     stories,
     lobby: false,
+    onStory: (choice) => {
+      if (!choice) window.location.replace(withLocalData('/', window.location));
+    },
     view: { ...view(...start), viewKm: toKm(start[2]) },
   });
   const data = await catalog,
@@ -506,6 +511,10 @@ async function boot() {
 }
 boot().catch((err) => {
   console.error(err);
-  prelude.querySelector('span').textContent =
-    'This preview needs Wander’s local Explore and global data servers.';
+  prelude.querySelector('span').textContent = 'The globe couldn’t open.';
+  const retry = el('a', '', 'Try again');
+  retry.href = window.location.href;
+  const home = el('a', '', 'Return to Wander');
+  home.href = withLocalData('/', window.location);
+  prelude.append(retry, home);
 });

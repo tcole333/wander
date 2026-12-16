@@ -11,6 +11,7 @@ import type { Opening } from '../explore/openings';
 import type { FrameContext } from '../scene/frameContext';
 import { invitation } from './invitations';
 import { EXPLORE_TITLE } from '../explore/copy';
+import { withLocalData } from '../page/dataOrigin';
 import { creditsLink } from '../page/creditsPanel';
 import { articlePath } from '../story/articlePath';
 import type { Story } from '../story/story';
@@ -89,7 +90,9 @@ export class Plaques {
     links.setAttribute('aria-label', 'Reading and credits');
     const reading = el('a', undefined, 'Illustrated stories');
     reading.href = articlePath();
-    links.append(reading, creditsLink('lobby-credits'));
+    const energy = el('a', 'lobby-energy', 'Energy & Power');
+    energy.href = withLocalData('/energy/', location);
+    links.append(energy, reading, creditsLink('lobby-credits'));
     this.element.append(this.#column, links);
     this.element.inert = true;
   }

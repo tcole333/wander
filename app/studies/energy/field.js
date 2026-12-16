@@ -3,8 +3,8 @@ import { Matrix4, Vector3 } from 'three';
 import { dirOf, arcKm } from '/src/story/effects/geo.ts';
 import { oilAmount, output } from '/src/ground/oil.ts';
 import { bookIcon } from '/src/notebook/notebook.ts';
-import { mapInk } from '../landfall/map.js';
-import { anchors, pages, eventNotes, figure } from './guide.js';
+import { mapInk } from '../../energy/map.js';
+import { anchors, pages, eventNotes, figure } from '../../energy/guide.js';
 
 // The hand in the margin names a place's part in an account once it is open.
 const roles = {

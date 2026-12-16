@@ -4,8 +4,8 @@ import { distances } from './distances.js';
 import { dirOf, arcKm } from '/src/story/effects/geo.ts';
 import { oilAmount, output } from '/src/ground/oil.ts';
 import { bookIcon } from '/src/notebook/notebook.ts';
-import { mapInk } from '../landfall/map.js';
-import { anchors, pages, eventNotes, figure } from '../energy/guide.js';
+import { mapInk } from './map.js';
+import { anchors, pages, eventNotes, figure } from './guide.js';
 
 // The hand in the margin names a place's part in an account once it is open.
 const roles = {

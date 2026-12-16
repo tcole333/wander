@@ -10,10 +10,16 @@ single island.
 
 ## Status
 
-The globe has two guided walks, **Tambora** and **Magellan–Elcano**, and an **All of History**
+The globe has two guided walks, **Tambora** and **Magellan–Elcano**, and an **Explore the globe**
 plaque for free exploration. The time ruler drives event marks, historical borders and state
 names. In this build, each walk also has an illustrated article at `/stories/`. The articles
 use the same dates, prose, images and citations as the globe and work without JavaScript or WebGL.
+
+Open **Energy & Power** from the lobby or at `/energy/`. The journal starts over Ekofisk in
+1982. Scroll from national oil estimates to the two routes ashore, neighbouring fields and the
+platform. Each level offers a different question. **All events** brings back the surrounding
+history. **Put away** returns to ordinary exploration. Try `/energy/?at=gulf&zoom=region` or
+`/energy/?at=suez&zoom=routes` for other starting points.
 
 To try it locally with Node 22.18 or later, run `npm ci` and `npm run dev` in `app/`. Open the
 address Vite prints. The globe and historical illustrations use the published data. To read the

@@ -3,7 +3,7 @@ import { test } from '../../e2e/idle';
 import { expect } from '@playwright/test';
 import { HISTORICAL } from '../../src/story/dates';
 const dir = '../build/review/power',
-  base = 'http://127.0.0.1:5196/studies/power/';
+  base = 'http://127.0.0.1:5196/energy/';
 async function load(page, query = '') {
   const errors = [];
   page.on('pageerror', (e) => {
@@ -14,7 +14,7 @@ async function load(page, query = '') {
     if (m.type() === 'error') console.log(m.text().slice(0, 230));
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(base + '?check&' + query);
+  await page.goto(base + '?data=global&check&' + query);
   await page.waitForTimeout(2500);
   await page.screenshot({ path: dir + '/loading.jpg', quality: 90 });
   await expect(page.locator('#prelude')).toHaveCount(0, { timeout: 22500 });
@@ -282,7 +282,7 @@ test('Direct links open the journal on the intended place and scale @gpu', async
     ['?at=brazil&zoom=region', 'region', 'BRA-1987'],
     ['?at=pacific&zoom=routes', 'routes', ''],
   ]) {
-    await page.goto(base + query);
+    await page.goto(base + '?data=global&' + query.slice(1));
     await expect(page.locator('#prelude')).toHaveCount(0, { timeout: 22500 });
     await expect(page.locator('.ps-key [data-zoom=' + scale + ']')).toHaveAttribute(
       'aria-pressed',

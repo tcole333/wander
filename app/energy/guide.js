@@ -1,4 +1,4 @@
-import { chapters, library } from '../landfall/leaves.js';
+import { chapters, library } from './leaves.js';
 import { scenes, eventNotes } from './readings.js';
 import { oilAmount, output } from '/src/ground/oil.ts';
 

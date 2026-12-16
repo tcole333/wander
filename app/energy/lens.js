@@ -5,8 +5,8 @@ import { dirOf } from '/src/story/effects/geo.ts';
 import { output, oilAmount } from '/src/ground/oil.ts';
 import { structureFor } from '/src/ground/shelf.ts';
 import { shelfModel, placeJacket } from '/src/ground/shelfModels.ts';
-import { library } from '../landfall/leaves.js';
-import { eventNotes } from '../energy/guide.js';
+import { library } from './leaves.js';
+import { eventNotes } from './guide.js';
 
 export const widths = { world: 23400, region: 5600, routes: 2200, fields: 188, site: 60 };
 const scales = Object.keys(widths),

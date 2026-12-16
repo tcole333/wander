@@ -5,6 +5,8 @@
   Cache-Control: public, max-age=0, must-revalidate
 /credits
   Cache-Control: public, max-age=0, must-revalidate
+/energy/*
+  Cache-Control: public, max-age=0, must-revalidate
 /stories/*
   Cache-Control: public, max-age=0, must-revalidate
 /assets/*

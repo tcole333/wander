@@ -441,11 +441,7 @@
   --delay: 0.3s;
 
   display: flex;
-  /* The sound knob stands between the two links: in the lobby it sits 39px left of Credits
-     (walkUi.css), so the gap is the knob and that room on each side of it, less the tracking
-     after the reading link's last letter. */
-  gap: calc(34px + 2 * 39px - 0.3em);
-
+  column-gap: 28px;
   position: absolute;
   top: 34px;
   right: 42px;
@@ -458,6 +454,21 @@
   text-shadow: 0.5px 1px 0 rgb(0 0 0 / 0.85);
 }
 
+/* The sound knob sits between the reading links and Credits. */
+.lobby-links > :last-child {
+  margin-left: calc(34px + 2 * 39px - 28px - 0.3em);
+}
+@media (max-width: 950px) {
+  .lobby-links {
+    display: grid;
+    row-gap: 14px;
+  }
+  .lobby-links .lobby-energy {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: end;
+  }
+}
 .lobby-links a {
   color: inherit;
   text-decoration: none;

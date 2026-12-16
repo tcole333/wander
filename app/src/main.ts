@@ -10,11 +10,10 @@
 // server's release instead (page/dataOrigin.ts), for the smoke test and local checks; ?memory=1
 // and ?hooks=1 serve the memory account and the view hook to scripts.
 import './page/room.css';
-import { DataError, fetchData } from './data/surfaceLayer';
-import type { Release } from './data/release';
-import bundled from './generated/release.json';
+import { DataError } from './data/surfaceLayer';
+import { readRelease } from './page/readRelease';
 import { afterContextLoss } from './page/contextLoss';
-import { dataOverride, memoryRequested, viewHookRequested } from './page/dataOrigin';
+import { memoryRequested, viewHookRequested } from './page/dataOrigin';
 import { dataPlate, explorePlate, lobbyPlate, Room, storyPlate, type Unable } from './page/room';
 import { articlePath } from './story/articlePath';
 import { stories } from './story/catalog';
@@ -108,14 +107,6 @@ async function main(): Promise<void> {
   // frame loop draws before this callback's frame ends, so the next one follows a live frame.
   await opened;
   requestAnimationFrame(() => requestAnimationFrame(() => void room.open(mark)));
-}
-
-/** The bundled release, or on this machine the release of the data server ?data= names. */
-async function readRelease(): Promise<Release> {
-  const origin = dataOverride(location);
-  if (origin === null) return bundled;
-  const bytes = await fetchData(`${origin}/release.json`);
-  return JSON.parse(new TextDecoder().decode(bytes)) as Release;
 }
 
 void main();
