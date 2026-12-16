@@ -1,6 +1,6 @@
 // Pure helpers for the walk's UI: the card's date line, the time ruler's calendar, date plate and
 // beat pips, Meanwhile's compass bearings, and typographer's quotes.
-import type { WalkState } from '../contract';
+import type { WalkState } from '../contract.ts';
 import {
   civilFromDay,
   formatDay,
@@ -9,8 +9,8 @@ import {
   yearLabel,
   type Calendar,
   type Precision,
-} from '../dates';
-import type { LonLat, StoryBeat } from '../story';
+} from '../dates.ts';
+import type { LonLat, StoryBeat } from '../story.ts';
 
 const DASH = '–';
 

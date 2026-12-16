@@ -12,6 +12,7 @@ import type { FrameContext } from '../scene/frameContext';
 import { invitation } from './invitations';
 import { EXPLORE_TITLE } from '../explore/copy';
 import { creditsLink } from '../page/creditsPanel';
+import { articlePath } from '../story/articlePath';
 import type { Story } from '../story/story';
 import { el, svg } from '../story/ui/dom';
 import { yearsLabel } from '../story/ui/format';
@@ -22,7 +23,6 @@ export class Plaques {
   readonly element = el('div', 'wu lobby');
   readonly #column = el('nav', 'lobby-column');
   readonly #shelf = el('div', 'lobby-shelf');
-  readonly #credits = creditsLink('lobby-credits');
   /**
    * The plaques' sizes, which fonts may change. The shelf's own size follows the band `#edges`
    * keeps, so observing it would resize it inside its own notification.
@@ -85,7 +85,12 @@ export class Plaques {
       button.append(el('span', 'lobby-years', yearsLabel(story.beats)));
       button.title = story.blurb;
     }
-    this.element.append(this.#column, this.#credits);
+    const links = el('nav', 'lobby-links');
+    links.setAttribute('aria-label', 'Reading and credits');
+    const reading = el('a', undefined, 'Illustrated stories');
+    reading.href = articlePath();
+    links.append(reading, creditsLink('lobby-credits'));
+    this.element.append(this.#column, links);
     this.element.inert = true;
   }
 

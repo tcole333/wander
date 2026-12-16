@@ -4,7 +4,7 @@
 // for each beat and each month (story/meanwhile.ts); and the lobby's glows. withLock joins the
 // images to the parsed story, so the card reads its image from the data host and its credit from
 // the bundle.
-import type { Story, StoryImage } from './story';
+import type { Story, StoryImage } from './story.ts';
 
 /** One baked file of an image: its key on the data host, its size in px and its bytes. */
 export interface LockedFile {

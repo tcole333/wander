@@ -520,15 +520,18 @@ button.wu-mark:not(:disabled) {
       100% 1px no-repeat;
 }
 
-/* The sources toggle and the credits page, engraved on one line and one baseline. */
+/* Keep the four reading controls aligned when the card narrows. */
 .wu-foot-line {
   display: flex;
+  flex-wrap: wrap;
+  column-gap: 7px;
   justify-content: space-between;
   align-items: baseline;
 }
 
 .wu-read,
 .wu-card-credits,
+.wu-article-link,
 .wu-sources-toggle {
   display: flex;
   align-items: baseline;
@@ -537,7 +540,7 @@ button.wu-mark:not(:disabled) {
   border: 0;
   background: none;
   cursor: pointer;
-  font: italic 17px/1.15 var(--reading);
+  font: italic 15px/1.15 var(--reading);
   color: var(--ink);
   text-shadow: var(--engraved);
   text-decoration: underline;
@@ -545,6 +548,7 @@ button.wu-mark:not(:disabled) {
   text-decoration-color: #4a351876;
 }
 .wu-read:hover,
+.wu-article-link:hover,
 .wu-card-credits:hover,
 .wu-sources-toggle:hover,
 .wu-sources-toggle[aria-expanded='true'] {
@@ -636,6 +640,7 @@ button.wu-mark:not(:disabled) {
     margin: 4px 0;
   }
   .wu-read,
+  .wu-article-link,
   .wu-card-credits,
   .wu-sources-toggle {
     padding: 5px 0 0;

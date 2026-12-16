@@ -5,10 +5,10 @@
 // than day, month or year and Meanwhile other than the meanwhile stage reads, and it needs every
 // beat to have a window holding its date, an image with alt text and sources, each with an https
 // link. Dates become day numbers (dates.ts).
-import constants from '@shared/constants.json' with { type: 'json' };
+import constants from '../../../shared/constants.json' with { type: 'json' };
 import { parse } from 'yaml';
-import { dayFromIso, isoFromDay, type Precision } from './dates';
-import type { LockedImage } from './lock';
+import { dayFromIso, isoFromDay, type Precision } from './dates.ts';
+import type { LockedImage } from './lock.ts';
 
 /** The layers a beat may name, in the canonical order, which is also the `?l=` bit order. */
 const LAYERS: readonly string[] = constants.layers;
