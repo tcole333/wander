@@ -19,6 +19,7 @@ import type { Release } from '../src/data/release';
 import type { SurfaceLayer } from '../src/data/surfaceLayer';
 import { SeaNameLayer } from '../src/look/seaNames';
 import { PACES } from '../src/marks/families';
+import { GLYPH_CELL } from '../src/marks/glyphAtlas';
 import { MARK_GLYPHS } from '../src/marks/glyphs';
 import type { MarkSpec } from '../src/marks/marks';
 import { HEIGHT_LEVELS, MARK_ROW, TABLE_WIDTH } from '../src/marks/marks.glsl';
@@ -32,7 +33,7 @@ import { bootWalk } from '../src/walk/boot';
 export interface MarksProbe {
   renderer: string;
   samplers: { count: number; names: string[]; units: number };
-  seaNames: { boxesSame: boolean; namesSame: boolean; shelfRows: number };
+  seaNames: { boxesSame: boolean; namesSame: boolean; shelfRows: number; eventRows: number };
   covered: { id: string; change: number }[];
   pastLimb: { placed: number; change: number };
   /** Largest changes in linear light across the same view at full and default lamplight. */
@@ -520,15 +521,21 @@ async function seaNamesAlike(): Promise<MarksProbe['seaNames']> {
   const plain = new SeaNameLayer();
   const marked = new SeaNameLayer(MARK_GLYPHS);
   await Promise.all([plain.ready, marked.ready]);
-  const bytes = (layer: SeaNameLayer) =>
-    (layer.uniforms.lookSeaAtlas.value.image as { data: Uint8Array; height: number }).data;
-  const [a, b] = [bytes(plain), bytes(marked)];
+  const image = (layer: SeaNameLayer) =>
+    layer.uniforms.lookSeaAtlas.value.image as { data: Uint8Array; height: number };
+  const { data: a, height: namesHeight } = image(plain);
+  const { data: b, height: atlasHeight } = image(marked);
+  // The glyphs end before the rows reserved for the selected event's name.
+  // Measure the last cell independently so a change in either allocation is visible.
+  const cells = Array.from(marked.glyphCells?.values() ?? []);
+  const glyphEnd = Math.max(...cells.map((cell) => cell.y + GLYPH_CELL));
   let namesSame = a.length < b.length;
   for (let i = 0; namesSame && i < a.length; i++) namesSame = a[i] === b[i];
   const result = {
     boxesSame: JSON.stringify(plain.boxes) === JSON.stringify(marked.boxes),
     namesSame,
-    shelfRows: (b.length - a.length) / 2048,
+    shelfRows: glyphEnd - namesHeight,
+    eventRows: atlasHeight - glyphEnd,
   };
   plain.dispose();
   marked.dispose();

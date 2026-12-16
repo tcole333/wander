@@ -54,8 +54,13 @@ test('draws nothing past the limb', () => {
   expect(report.pastLimb).toEqual({ placed: 0, change: 0 });
 });
 
-test('letters the sea names as the atlas without marks does, the glyphs on a shelf below', () => {
-  expect(report.seaNames).toEqual({ boxesSame: true, namesSame: true, shelfRows: 96 });
+test('keeps the same sea names above separate glyph and event name rows', () => {
+  expect(report.seaNames).toEqual({
+    boxesSame: true,
+    namesSame: true,
+    shelfRows: 96,
+    eventRows: 80,
+  });
 });
 
 test('fits the marks, ground and routes into the surface program’s texture budget', () => {
