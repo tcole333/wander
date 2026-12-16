@@ -1,0 +1,26 @@
+qid,title,class,lock date,flags,proposal,cue,reason
+Q203729,Battle of Kadesh,battle,-1273-04-20,0,engraving,,Retain the existing event mark.
+Q31900,Battle of Marathon,battle,-0489-08-07,8,engraving,,Retain the existing event mark.
+Q200056,Battle of Zama,battle,-0201-10-15,0,engraving,,Retain the existing event mark.
+Q1025466,Assassination of Julius Caesar,assassination,-0043-03-13,0,engraving,,Retain the existing event mark.
+Q2411998,Eruption of Mount Vesuvius in 79,volcanic eruption,0079-10-22,8,symbol,eruption,The index flags a date conflict. Keep the day unresolved.
+Q83224,Battle of Hastings,battle,1066-10-20,0,engraving,,Retain the existing event mark.
+Q369560,Siege of Baghdad,massacre,1258-02-05,0,engraving,,Retain the existing event mark.
+Q160077,Fall of Constantinople,conquest,1453-04-15,16,engraving,,Retain the existing event mark.
+Q593267,Fall of Tenochtitlan,siege,1521-05-20,0,engraving,,A European stone gate would imply the wrong local architecture.
+Q191293,1556 Shaanxi earthquake,earthquake,1556-02-02,0,engraving,,The earthquake gives no evidence of a recording instrument.
+Q234188,Battle of Sekigahara,battle,1600-10-21,0,engraving,,Retain the existing event mark.
+Q164679,Great Fire of London,conflagration,1666-09-02,0,engraving,,Retain the existing event mark.
+Q191055,1755 Lisbon earthquake,earthquake,1755-11-01,16,engraving,,Retain the existing event mark.
+Q203233,Battle of Plassey,battle,1757-06-23,0,engraving,,Retain the existing event mark.
+Q127912,United States Declaration of Independence,declaration of independence,1776-07-04,0,symbol,document,Show the adoption of a text. A pendant seal would add a claim.
+Q505802,Lewis and Clark Expedition,expedition,1804-05-14,0,symbol,expedition,Use a bearing symbol. Do not claim a compass or a heading.
+Q48314,Battle of Waterloo,battle,1815-06-18,16,engraving,,Retain the existing event mark.
+Q1564366,Second voyage of HMS Beagle,expedition,1835-09-15,5,special,giant tortoise,Use at the dated visit only. Its regional anchor does not locate an animal.
+Q188371,Great Irish Famine,famine,1845-01-01,0,engraving,,Retain the existing event mark.
+Q8094772,1883 eruption of Krakatoa,volcanic eruption,1883-08-27,0,symbol,eruption,Reuse the plume. Avoid a site-specific cone.
+Q302519,Battle of Adwa,battle,1896-03-01,0,engraving,,Retain the existing event mark.
+Q211386,1906 San Francisco earthquake,earthquake,1906-04-18,0,engraving,,Retain the existing event mark.
+Q2577588,Sinking of the RMS Titanic,shipwreck,1912-04-15,0,engraving,,Use a reserved wreck mark. A generic tanker would misstate the subject.
+Q52418,Attack on Pearl Harbor,battle,1941-12-07,0,engraving,,Retain the existing event mark.
+Q212618,1960 Valdivia earthquake,earthquake,1960-05-22,16,engraving,,Retain the existing event mark.
